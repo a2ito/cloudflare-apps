@@ -85,8 +85,8 @@ const edgeTypes = { family: FamilyEdge };
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 /**
- * OS のダークモード設定。React Flow の colorMode="system" は SSR で light と決めたまま
- * ハイドレーション後に切り替わらないため、自前で読んで渡す
+ * OS のダークモード設定。React Flow の system 追従（v12 の colorMode="system"）は SSR で light と決めたまま
+ * ハイドレーション後に切り替わらないため、自前で読んで forceColorMode に渡す
  */
 function usePrefersDark(): boolean {
   return useSyncExternalStore(

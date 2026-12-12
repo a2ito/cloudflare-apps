@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1797115653902,
+      "tag": "20261212224733_productive_red_wolf",
+      "breakpoints": true
+    }
+  ]
+}

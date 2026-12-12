@@ -12,6 +12,9 @@
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present"
   },
+  "devDependencies": {
+    "next": "16.4.5"
+  },
   "overrides": {
     "miniflare": {
       "undici": "7.30.1"

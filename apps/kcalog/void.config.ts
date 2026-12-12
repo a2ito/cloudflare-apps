@@ -1,5 +1,4 @@
 import { defineConfig } from "void/config";
-import { LOCAL_D1_DATABASE_ID } from "../../scripts/d1.mjs";
 
 /**
  * Void の設定（旧 cloudflare.config.ts）。実 ID と公開ホスト名はリポジトリに含めず、環境変数から埋める。
@@ -36,7 +35,11 @@ if (isRemoteDbCommand && !process.env.D1_DATABASE_ID) {
 const fromEnv = (name: string): string | undefined =>
   isProductionCommand ? process.env[name] || undefined : undefined;
 
-// D1 の仮 ID は scripts/d1.mjs と共有する（ローカルの模擬 D1 は ID ごとに分かれるため）
+// ローカルの模擬 D1 の仮 ID。scripts/d1.mjs の LOCAL_D1_DATABASE_ID と同じ値にする（模擬 D1 は ID ごとに分かれるため）。
+// import せずに書き写しているのは、void deploy がスキーマのずれを確かめるときにアプリのフォルダだけを
+// 一時フォルダに写して void.config.ts を読むから。アプリの外（../../scripts）を import すると、そこで
+// 見つからずにデプロイが止まる。値がずれていないかは src/server/void-config.test.ts が確かめる
+const LOCAL_D1_DATABASE_ID = "00000000-0000-4000-8000-000000000000";
 const D1_DATABASE_ID = fromEnv("D1_DATABASE_ID") ?? LOCAL_D1_DATABASE_ID;
 const APP_HOSTNAME = fromEnv("APP_HOSTNAME");
 

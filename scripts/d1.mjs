@@ -10,6 +10,8 @@ import { join } from "node:path";
 
 /**
  * ローカルの模擬 D1 の ID。各アプリの cloudflare.config.ts も手元の開発ではこれを使う。
+ * Void のアプリの void.config.ts は import せずに同じ値を書き写している（void deploy がアプリの外を
+ * 読めないため）。変えるときは apps/<name>/void.config.ts も直す（ずれは各アプリの void-config.test.ts が検出する）。
  * cf は UUID v4 の形でないと受け付けないため、版と variant の桁だけ立ててある。
  */
 export const LOCAL_D1_DATABASE_ID = "00000000-0000-4000-8000-000000000000";

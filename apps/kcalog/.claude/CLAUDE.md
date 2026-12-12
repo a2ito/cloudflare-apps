@@ -67,6 +67,10 @@ npm run cf:build && ../../scripts/smoke-test.sh
 - **`src/pages/`・`src/routes/`・`src/middleware/` に置いたファイルはすべて画面・ルート・ミドルウェアとして読まれる。**
   テストをここに置かない（ビルドが落ちる）。テストは `src/` 直下（`pages.test.ts`、`middleware.test.ts`）か
   `src/server/`、`src/lib/` に置く
+- **loader は、画面に要る列だけを詰め替えて返す**。drizzle の `select()` の行をそのまま返さない（`userId` など内部の列が
+  SSR の埋め込み JSON と JSON 取得でブラウザに渡る）。`pages.test.ts` で戻り値に `userId` が無いことを確かめる
+- **`action()` は `reply.ok === false` と throw（通信失敗）の両方を処理し、`role="alert"` でメッセージを出す**。
+  未処理の rejection にしない（`src/components/delete-meal-button.tsx`）
 - 画面の更新は、アクション（`export const actions = { add, delete }`。名前付きは `?add` の形で呼ぶ）が
   何も返さなければ Void が loader を読み直す。フォームは `useForm`、ボタンは `action()`（どちらも `@void/react`）
 - アクションは本文を検証する（`defineHandler.withValidator` か、自分で JSON を確かめる）。入力の誤りは

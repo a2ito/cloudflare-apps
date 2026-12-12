@@ -50,7 +50,10 @@ export default function Home({ day, todayStr, meals }: Props) {
       ) : (
         <ul className="divide-y divide-zinc-200 dark:divide-zinc-800">
           {meals.map((meal) => (
-            <li key={meal.id} className="flex items-center gap-3 py-2">
+            <li
+              key={meal.id}
+              className="flex flex-wrap items-center gap-3 py-2"
+            >
               <span className="min-w-0 flex-1 truncate">{meal.foodName}</span>
               <span className="tabular-nums">
                 {meal.kcal.toLocaleString("ja-JP")} kcal

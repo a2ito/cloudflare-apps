@@ -163,6 +163,11 @@ function AddFieldForm({ categoryId }: { categoryId: number }) {
       url="/categories/[id]/settings?createField"
       params={{ id: String(categoryId) }}
       success={(data) => `「${String(data.name)}」を追加しました`}
+      // 旧版（form の action）は送信後に入力を空にしていた。残すと続けて押したときに「既にあります」になる
+      onSuccess={(form) => {
+        form.reset();
+        setKind("number");
+      }}
       messages="manual"
       className="space-y-3 rounded-md border border-dashed border-zinc-300 p-3 dark:border-zinc-700"
     >

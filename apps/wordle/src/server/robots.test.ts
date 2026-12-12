@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /** 旧版の src/app/robots.ts と同じ内容を、静的ファイル public/robots.txt として配る */
 const robots = readFileSync(
-  join(process.cwd(), "public", "robots.txt"),
+  fileURLToPath(new URL("../../public/robots.txt", import.meta.url)),
   "utf8",
 );
 

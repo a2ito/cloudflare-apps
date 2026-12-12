@@ -59,3 +59,7 @@ CLAUDE.md
 !.claude/CLAUDE.md
 # 手元だけの設定は共有しない
 .claude/settings.local.json
+
+# 旧構成（vinext / Next.js）の生成物。切り替え前のビルドが手元に残っていても拾わない
+/.next/
+/.vinext/

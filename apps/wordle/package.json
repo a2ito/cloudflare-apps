@@ -7,40 +7,33 @@
     "dev": "vite dev --port 3000",
     "build": "vite build",
     "start": "vite preview --port 3000",
-    "lint": "eslint",
+    "lint": "eslint .",
     "format": "prettier --check .",
     "format:fix": "prettier --write .",
-    "cf-typegen": "cf workers types",
+    "typecheck": "void prepare && tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "cf:build": "vite build",
-    "cf:deploy": "vinext-cloudflare deploy --skip-build",
-    "typecheck": "cf workers types && vinext typegen && tsc --noEmit"
+    "cf:deploy": "void deploy --platform cloudflare"
   },
   "dependencies": {
-    "@vinext/cloudflare": "^1.5.1",
-    "i18next-resources-to-backend": "^1.2.1",
-    "next": "16.4.5",
+    "@void/react": "^1.14.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-i18next": "^17.0.14",
-    "react-server-dom-webpack": "^19.3.1",
-    "vinext": "^1.4.8"
+    "void": "^1.14.0"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^2.0.0-beta.v.17",
-    "@tailwindcss/postcss": "^4.1.18",
-    "@types/node": "^26",
+    "@cloudflare/workers-types": "^5.20261209.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@vitejs/plugin-react": "^6.3.0",
-    "@vitejs/plugin-rsc": "^0.5.39",
-    "autoprefixer": "^10.4.22",
-    "cf": "^1.0.0-beta.32",
     "eslint": "^9",
     "eslint-config-next": "16.4.5",
-    "eslint-config-prettier": "^10.1.8",
-    "prettier": "^3.7.4",
-    "tailwindcss": "^4.1.18",
+    "prettier": "^3.8.0",
+    "tailwindcss": "^4",
     "typescript": "7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "vitest": "^5.0.0"
   }
 }

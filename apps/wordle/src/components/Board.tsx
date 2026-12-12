@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useState, useCallback } from "react";
 import Tile from "./Tile";
 import Keyboard from "./Keyboard";

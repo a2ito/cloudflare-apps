@@ -18,13 +18,15 @@ describe("isUnguarded", () => {
     "/sw.js",
     "/assets/pages-client-abc.js",
     "/api/auth/callback/google",
-    "/api/auth/sign-in/social",
     "/api/login/google",
     "/api/logout",
     "/__void/ready",
   ])("%s はログイン無しで通す", (path) => expect(isUnguarded(path)).toBe(true));
 
   it.each([
+    // better-auth のほかの入口は外に出さない（get-session は持ち主の id を返す）
+    "/api/auth/get-session",
+    "/api/auth/sign-in/social",
     "/",
     "/login.json",
     "/api",

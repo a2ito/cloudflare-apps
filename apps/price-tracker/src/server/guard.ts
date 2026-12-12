@@ -22,7 +22,8 @@ const PUBLIC_PREFIXES = ["/assets/"] as const;
 
 /**
  * ログインのガードを通さないパス。
- * - /api/auth/*: better-auth が守る（Google からの戻りを含む）
+ * - /api/auth/callback/google: Google からの戻り。state は better-auth が確かめる。
+ *   better-auth のほかの入口（get-session など）は外に出さない
  * - /api/login/*・/api/logout: ログイン・ログアウトの入口。セッションの有無を問わない
  * - /__void/ready: デプロイ時の準備完了の確認。ほかの /__void/*（scheduled など）は使っていないので通さない
  *
@@ -30,7 +31,7 @@ const PUBLIC_PREFIXES = ["/assets/"] as const;
  */
 export function isUnguarded(path: string): boolean {
   return (
-    path.startsWith("/api/auth/") ||
+    isAuthCallback(path) ||
     path.startsWith("/api/login/") ||
     path === "/api/logout" ||
     path === "/__void/ready" ||
@@ -51,7 +52,7 @@ export function isApiPath(path: string): boolean {
 /**
  * ガードの外でも、画面のフォームから送られてくるものは自分のオリジンからだけ受け付ける。
  * 別サイトから送らせて、他人をログアウトさせたり、ログインを始めさせたりできないようにする。
- * better-auth（/api/auth/*、Google からの戻りを含む）は対象外。
+ * Google からの戻り（/api/auth/callback/google）は GET なので対象外。
  */
 export function isFormEndpoint(path: string): boolean {
   return path === "/api/logout" || path.startsWith("/api/login/");
@@ -69,4 +70,11 @@ export function isSameOriginWrite(request: Request): boolean {
   if (SAFE_METHODS.has(request.method)) return true;
   const origin = request.headers.get("origin");
   return origin !== null && origin === new URL(request.url).origin;
+}
+
+/** Google からの戻り。better-auth の入口（/api/auth/*）のうち、外に出すのはこれだけ */
+export const AUTH_CALLBACK_PATH = "/api/auth/callback/google";
+
+export function isAuthCallback(path: string): boolean {
+  return path === AUTH_CALLBACK_PATH;
 }

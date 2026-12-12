@@ -15,4 +15,10 @@ export default defineConfig([
   ]),
   ...nextVitals,
   ...nextTs,
+  {
+    rules: {
+      // 画像は R2 から自前のルート（/api/images）経由で配信するため next/image は使わない（旧版と同じ）
+      "@next/next/no-img-element": "off",
+    },
+  },
 ]);

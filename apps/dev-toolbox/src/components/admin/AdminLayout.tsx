@@ -1,46 +1,27 @@
 "use client";
 
 import React, { useState } from "react";
+import { Link } from "@void/react";
 import SidebarClient from "./SidebarClient";
 import ThemeToggle from "./ThemeToggle";
 import MenuButton from "./MenuButton";
-import type { Locale } from "@/i18n/config";
-import Link from "next/link";
-import { getMessages } from "@/i18n/getMessages";
-import { getAvailableTools } from "@/lib/getAvailableTools";
+import type { Shell } from "@/lib/shell";
 import LanguageSwitcher from "../LanguageSwitcher";
 
 type Props = {
   children: React.ReactNode;
-  lang: Locale;
+  shell: Shell;
 };
 
-export default function AdminLayout({ children, lang }: Props) {
+export default function AdminLayout({ children, shell }: Props) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [tools, setTools] = useState<Array<{ slug: string; name: string }>>([]);
-  const [t, setT] = useState<{
-    common: { backToHome: string };
-    menu: { utilities: string };
-  } | null>(null);
-
-  React.useEffect(() => {
-    getMessages(lang).then(setT);
-    getAvailableTools(lang).then(setTools);
-  }, [lang]);
-
-  if (!t || tools.length === 0) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="text-gray-500 dark:text-gray-400">Loading...</div>
-      </div>
-    );
-  }
+  const { lang, tools, utilitiesLabel, backToHome } = shell;
 
   return (
     <div className="flex min-h-screen bg-gray-100 text-gray-900 dark:bg-gray-950 dark:text-gray-100">
       <SidebarClient
         lang={lang}
-        utilitiesLabel={t.menu.utilities}
+        utilitiesLabel={utilitiesLabel}
         tools={tools}
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
@@ -67,7 +48,7 @@ export default function AdminLayout({ children, lang }: Props) {
                 hover:bg-gray-50 dark:hover:bg-gray-700
                 transition-colors"
             >
-              ← {t.common.backToHome}
+              ← {backToHome}
             </Link>
 
             {/* スマホ用省略版 */}
@@ -86,7 +67,7 @@ export default function AdminLayout({ children, lang }: Props) {
           </div>
 
           {/* 言語切替 */}
-          <LanguageSwitcher />
+          <LanguageSwitcher lang={lang} />
 
           {/* ダークモード切り替えボタン */}
           <ThemeToggle />

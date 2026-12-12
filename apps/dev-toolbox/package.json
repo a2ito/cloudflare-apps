@@ -10,37 +10,34 @@
     "lint": "eslint .",
     "format": "prettier --check .",
     "format:fix": "prettier --write .",
-    "cf-typegen": "cf workers types",
-    "typecheck": "cf workers types && vinext typegen && tsc --noEmit",
+    "typecheck": "void prepare && tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "cf:build": "vite build",
-    "cf:deploy": "vinext-cloudflare deploy --skip-build"
+    "cf:deploy": "void deploy --platform cloudflare"
   },
   "dependencies": {
-    "@vinext/cloudflare": "^1.5.1",
+    "@void/react": "^1.14.0",
     "cron-parser": "^5.10.1",
     "cronstrue": "^3.9.0",
     "marked": "^18.0.13",
-    "next": "16.4.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-server-dom-webpack": "^19.3.1",
     "sql-formatter": "^15.7.0",
-    "vinext": "^1.4.8"
+    "void": "^1.14.0"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "^2.0.0-beta.v.17",
-    "@tailwindcss/postcss": "^4",
+    "@cloudflare/workers-types": "^5.20261209.1",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@vitejs/plugin-react": "^6.3.0",
-    "@vitejs/plugin-rsc": "^0.5.39",
-    "cf": "^1.0.0-beta.32",
     "eslint": "^9",
     "eslint-config-next": "16.4.5",
     "prettier": "^3.7.4",
     "tailwindcss": "^4",
     "typescript": "7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "vitest": "^5.0.0"
   }
 }

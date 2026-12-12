@@ -1,0 +1,21 @@
+# AI の学習・回答用のクローラだけを断り、検索エンジンには公開したままにする。
+# Cloudflare の Managed robots.txt が拒否していたものと同じ一覧（あちらはゾーン全体に一律で入り、
+# 検索避けをしているアプリと食い違うため、アプリごとに書いている）。
+# robots.txt はお願いでしかない。実際の遮断は Cloudflare の Block AI bots が行う。
+User-Agent: Amazonbot
+User-Agent: Applebot-Extended
+User-Agent: Bytespider
+User-Agent: CCBot
+User-Agent: ClaudeBot
+User-Agent: Diffbot
+User-Agent: Google-Extended
+User-Agent: GPTBot
+User-Agent: omgili
+User-Agent: anthropic-ai
+User-Agent: Claude-Web
+Disallow: /
+
+User-Agent: *
+Allow: /
+
+Sitemap: /sitemap.xml

@@ -145,8 +145,7 @@ const messages = {
       invalidUrl: "無効な URL です",
       copy: "コピー",
     },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  } satisfies Record<ToolSlug, any>,
+  } satisfies Record<ToolSlug, unknown>,
 };
 
 export default messages;

@@ -1,6 +1,6 @@
 # Dev Toolbox
 
-Dev Toolbox is a web-based utility site for IT engineers, built with **Next.js** and **Cloudflare Workers**.
+Dev Toolbox is a web-based utility site for IT engineers, built with **[Void](https://void.cloud)** (Vite + React) and **Cloudflare Workers**.
 
 It provides a collection of small, fast, and privacy-friendly tools such as password generation, Unix time conversion, JSON formatting, and more — all accessible from a clean admin-style interface.
 
@@ -47,7 +47,7 @@ It provides a collection of small, fast, and privacy-friendly tools such as pass
 
 ## 🛠 Tech Stack
 
-- **Framework**: Next.js (App Router)
+- **Framework**: Void (Vite + React)
 - **Runtime**: Cloudflare Workers
 - **Styling**: Tailwind CSS
 - **Language**: TypeScript (strict)
@@ -59,45 +59,31 @@ It provides a collection of small, fast, and privacy-friendly tools such as pass
 
 ```
 src/
-├─ app/
-│  ├─ [lang]/
-│  │  ├─ tools/
-│  │  │  ├─ [slug]/
-│  │  │  └─ layout.tsx
-│  │  └─ page.tsx
-│  └─ layout.tsx
-│
-├─ components/
-│  ├─ admin/
-│  └─ tools/
-│
-├─ i18n/
-│  ├─ messages/
-│  └─ config.ts
-│
-├─ tools/
-│  ├─ config.ts
-│  └─ types.ts
-│
-├─ lib/
-│  └─ getAvailableTools.ts
-│
-└─ middleware.ts
+├─ pages/
+│  ├─ layout.tsx              # 全ページ共通の枠（globals.css）
+│  └─ [lang]/
+│     ├─ index.tsx / .server.ts          # トップ（道具の一覧）
+│     └─ tools/<slug>.tsx / .server.ts   # 道具ごとのページ
+├─ routes/
+│  ├─ api/ogp-check.ts        # OGP チェッカーの取得先
+│  └─ sitemap.xml.ts
+├─ middleware/
+│  ├─ locale.ts               # "/" を /ja か /en へ 307
+│  └─ static-files.ts         # /robots.txt などを [lang] より先に返す
+├─ components/                # admin/（枠）と tools/（道具）
+├─ i18n/                      # config.ts と messages/
+├─ config/tools.ts
+└─ lib/ server/
 ```
 
 ---
 
 ## ➕ Adding a New Tool
 
-1. **Define the tool slug**
-   - Add it to `src/tools/config.ts`
-
-2. **Add translations**
-   - Update `src/i18n/messages/ja.ts` and `en.ts`
-
-3. **Create the UI**
-   - Add a React component under `src/components/tools/`
-   - Add a route under `app/[lang]/tools/[slug]/`
+1. Add the slug to `src/config/tools.ts` (`ToolSlug` and `tools`)
+2. Add translations to `src/i18n/messages/ja.ts` and `en.ts`
+3. Add a component under `src/components/tools/`
+4. Add `src/pages/[lang]/tools/<slug>.tsx` and `<slug>.server.ts` (copy an existing pair)
 
 TypeScript will guide you if anything is missing.
 
@@ -108,14 +94,25 @@ TypeScript will guide you if anything is missing.
 ```bash
 npm install
 npm run dev
+npm test
 ```
 
 ---
 
 ## ☁️ Deployment (Cloudflare Workers)
 
-main への push で Workers Builds が `npm run cf:build` / `npm run cf:deploy` を流す（[vinext](https://vinext.dev)）。
-Worker の設定は `cloudflare.config.ts`。
+main への push で Workers Builds が `npm run cf:build` / `npm run cf:deploy`（`void deploy`）を流す。
+Worker の設定は `void.config.ts`（公開ホスト名 `toolbox.a2ito.work` もここ）。
+Cloudflare Access などの保護は無く、`/` が 307 を返すのは言語の振り分け（`src/middleware/locale.ts`）。
+
+| 項目            | 値                                               |
+| --------------- | ------------------------------------------------ |
+| Worker 名       | `dev-toolbox`                                    |
+| Root directory  | `apps/dev-toolbox`                               |
+| Build command   | `npm run cf:build`                               |
+| Deploy command  | `npm run cf:deploy`                              |
+| Build variables | 不要（ホスト名は `void.config.ts` に書いてある） |
+| Secret / D1     | なし                                             |
 
 ---
 

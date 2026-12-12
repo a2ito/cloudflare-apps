@@ -7,7 +7,8 @@ vi.mock("@/lib/cloudflare", () => ({
   getEnv: () => Promise.resolve(t.env),
 }));
 
-const { deleteImage, imageUrl, storeImage } = await import("./images");
+const { deleteImage, imageObjectKey, imageUrl, storeImage } =
+  await import("./images");
 
 beforeAll(async () => {
   t = await createTestEnv();
@@ -74,5 +75,28 @@ describe("imageUrl", () => {
     vi.stubEnv("NEXT_PUBLIC_IMAGES_BASE_URL", "");
     expect(imageUrl("products/abc.jpg")).toBe("/api/images/products/abc.jpg");
     vi.unstubAllEnvs();
+  });
+});
+
+describe("imageObjectKey", () => {
+  it("/api/images/ の後ろのキーを返す", () => {
+    expect(imageObjectKey("/api/images/products/a.jpg")).toBe("products/a.jpg");
+  });
+
+  it("URL エンコードされたキーを戻す", () => {
+    expect(imageObjectKey("/api/images/products/a%20b.jpg")).toBe(
+      "products/a b.jpg",
+    );
+  });
+
+  it.each([
+    "/api/images/secret/a.jpg",
+    "/api/images/products/../secret/a.jpg",
+    "/api/images/products/%2e%2e/secret/a.jpg",
+    "/api/images/%E0%A4%A",
+    "/api/other/products/a.jpg",
+    "/products/a.jpg",
+  ])("%s は null（products/ の外へ出させない）", (path) => {
+    expect(imageObjectKey(path)).toBeNull();
   });
 });

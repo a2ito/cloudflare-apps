@@ -1,11 +1,11 @@
 // インストール要件（fetch ハンドラを持つ Service Worker）を満たすための最小構成。
 //
 // ログイン必須の私的なデータを端末に残さないため、キャッシュするのはビルド成果物
-// (/_next/static/) だけに限る。ページ・画像・サーバーアクションは常にネットワークへ
+// (/assets/) だけに限る。ページ・画像・サーバーアクションは常にネットワークへ
 // 素通しするので、古い価格が表示されることはない。
 
-const CACHE = "static-v1";
-const STATIC_PREFIX = "/_next/static/";
+const CACHE = "static-v2";
+const STATIC_PREFIX = "/assets/";
 
 self.addEventListener("install", () => {
   // 新しい SW をすぐ有効にする

@@ -42,3 +42,6 @@ export const THEME_LABELS: Record<Theme, string> = {
  * 描画前に配色を決めることで、リロード時に白 → 黒とちらつくのを防ぐ。
  */
 export const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});if(t!=="light"&&t!=="dark")t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme="light";}})();`;
+
+/** ブランドカラー。favicon.svg の背景と揃える。manifest の theme_color とアドレスバーの色に使う */
+export const THEME_COLOR = "#059669";

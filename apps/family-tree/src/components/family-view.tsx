@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import type { ParentChild, Partnership, Person } from "@/db/schema";
 import { FamilyGraph } from "./family-graph";

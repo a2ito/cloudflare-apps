@@ -1,30 +1,28 @@
-"use client";
-
-import { useActionState } from "react";
-import {
-  addMemberAction,
-  createTreeAction,
-  deleteTreeAction,
-  removeMemberAction,
-  renameTreeAction,
-} from "@/app/actions/trees";
+import { action } from "@void/react";
 import { MAX_TREE_NAME } from "@/lib/constants";
-import { initialActionState } from "@/lib/form";
+import { useHydrated } from "@/lib/use-hydrated";
+import { useMutation } from "@/lib/use-mutation";
 import {
   dangerButtonClass,
   FormMessage,
   inputClass,
   primaryButtonClass,
-  submitKeepingValues,
+  submitForm,
 } from "./ui";
 
+/*
+ * どのフォームも、ハイドレーションが済むまで送信ボタンを無効にする。JS（onSubmit）で受ける作りなので、
+ * ハイドレーション前に送るとブラウザの標準の送信（GET で同じ URL へ）になり、入力が消えるため。
+ * ボタンが無効なら Enter キーでの暗黙の送信も起きない。
+ */
+
 export function CreateTreeForm() {
-  const [state, action, pending] = useActionState(
-    createTreeAction,
-    initialActionState,
+  const hydrated = useHydrated();
+  const { state, pending, run } = useMutation((data) =>
+    action("/?createTree", { data }),
   );
   return (
-    <form action={action} className="space-y-2">
+    <form onSubmit={submitForm(run)} className="space-y-2">
       <div className="flex gap-2">
         <input
           name="name"
@@ -36,7 +34,7 @@ export function CreateTreeForm() {
         />
         <button
           type="submit"
-          disabled={pending}
+          disabled={!hydrated || pending}
           className={`${primaryButtonClass} shrink-0`}
         >
           作成
@@ -54,13 +52,15 @@ export function RenameTreeForm({
   treeId: number;
   name: string;
 }) {
-  const [state, action, pending] = useActionState(
-    renameTreeAction,
-    initialActionState,
+  const hydrated = useHydrated();
+  const { state, pending, run } = useMutation((data) =>
+    action("/trees/[id]/settings?rename", {
+      params: { id: String(treeId) },
+      data,
+    }),
   );
   return (
-    <form onSubmit={submitKeepingValues(action)} className="space-y-2">
-      <input type="hidden" name="treeId" value={treeId} />
+    <form onSubmit={submitForm(run)} className="space-y-2">
       <div className="flex gap-2">
         <input
           name="name"
@@ -72,7 +72,7 @@ export function RenameTreeForm({
         />
         <button
           type="submit"
-          disabled={pending}
+          disabled={!hydrated || pending}
           className={`${primaryButtonClass} shrink-0`}
         >
           変更
@@ -84,13 +84,15 @@ export function RenameTreeForm({
 }
 
 export function AddMemberForm({ treeId }: { treeId: number }) {
-  const [state, action, pending] = useActionState(
-    addMemberAction,
-    initialActionState,
+  const hydrated = useHydrated();
+  const { state, pending, run } = useMutation((data) =>
+    action("/trees/[id]/settings?addMember", {
+      params: { id: String(treeId) },
+      data,
+    }),
   );
   return (
-    <form onSubmit={submitKeepingValues(action)} className="space-y-2">
-      <input type="hidden" name="treeId" value={treeId} />
+    <form onSubmit={submitForm(run)} className="space-y-2">
       <div className="flex gap-2">
         <input
           name="email"
@@ -102,7 +104,7 @@ export function AddMemberForm({ treeId }: { treeId: number }) {
         />
         <button
           type="submit"
-          disabled={pending}
+          disabled={!hydrated || pending}
           className={`${primaryButtonClass} shrink-0`}
         >
           共有
@@ -120,24 +122,26 @@ export function RemoveMemberButton({
   treeId: number;
   email: string;
 }) {
-  const [state, action, pending] = useActionState(
-    removeMemberAction,
-    initialActionState,
+  const hydrated = useHydrated();
+  const { state, pending, run } = useMutation(() =>
+    action("/trees/[id]/settings?removeMember", {
+      params: { id: String(treeId) },
+      data: { email },
+    }),
   );
   return (
-    <form action={action} className="flex items-center gap-2">
-      <input type="hidden" name="treeId" value={treeId} />
-      <input type="hidden" name="email" value={email} />
+    <div className="flex items-center gap-2">
       {state.error && <FormMessage state={state} />}
       <button
-        type="submit"
-        disabled={pending}
+        type="button"
+        disabled={!hydrated || pending}
+        onClick={() => void run({})}
         aria-label={`${email} との共有をやめる`}
-        className="px-1 text-sm text-zinc-400 hover:text-red-600"
+        className="px-1 text-sm text-zinc-400 hover:text-red-600 disabled:opacity-50"
       >
         外す
       </button>
-    </form>
+    </div>
   );
 }
 
@@ -148,13 +152,15 @@ export function DeleteTreeForm({
   treeId: number;
   name: string;
 }) {
-  const [state, action, pending] = useActionState(
-    deleteTreeAction,
-    initialActionState,
+  const hydrated = useHydrated();
+  const { state, pending, run } = useMutation((data) =>
+    action("/trees/[id]/settings?deleteTree", {
+      params: { id: String(treeId) },
+      data,
+    }),
   );
   return (
-    <form action={action} className="space-y-2">
-      <input type="hidden" name="treeId" value={treeId} />
+    <form onSubmit={submitForm(run)} className="space-y-2">
       <p className="text-sm">
         家系図と、載っている人物・つながりをすべて消します。元に戻せません。
         確認のため「<span className="font-semibold">{name}</span>
@@ -170,7 +176,7 @@ export function DeleteTreeForm({
         />
         <button
           type="submit"
-          disabled={pending}
+          disabled={!hydrated || pending}
           className={`${dangerButtonClass} shrink-0`}
         >
           削除

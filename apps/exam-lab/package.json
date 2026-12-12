@@ -21,14 +21,14 @@
     "cf:deploy": "npm run cf:check-env && npm run db:migrate:remote && vinext-cloudflare deploy --skip-build"
   },
   "dependencies": {
-    "@vinext/cloudflare": "^1.3.4",
+    "@vinext/cloudflare": "^1.5.1",
     "better-auth": "^1.7.25",
     "drizzle-orm": "^0.45.1",
     "next": "16.4.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-server-dom-webpack": "^19.3.1",
-    "vinext": "^1.4.5"
+    "vinext": "^1.4.8"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^2.0.0-beta.v.17",

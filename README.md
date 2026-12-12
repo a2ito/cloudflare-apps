@@ -1,8 +1,8 @@
 # cloudflare-apps
 
-Cloudflare Workers で動く Web アプリをまとめたモノレポ。[Void](https://void.cloud)（Vite ベースのフレームワーク）への移行を進めていて、
-移行済みのアプリ（いまは number-logic と kcalog）は `void.config.ts` を持つ。
-まだのアプリは Next.js で書かれていて、[vinext](https://vinext.dev)（Vite で Next.js の API を実装したもの）でビルドする（`cloudflare.config.ts`）。
+Cloudflare Workers で動く Web アプリをまとめたモノレポ。全アプリが [Void](https://void.cloud)（Vite ベースのフレームワーク）で書かれていて、
+Worker の設定は各アプリの `void.config.ts` に置く。
+以前は Next.js を [vinext](https://vinext.dev)（Vite で Next.js の API を実装したもの）でビルドしていたが、2026 年 12 月に全アプリを Void のネイティブなアプリに作り直した。
 
 アプリごとにリポジトリを分けていたが、スタックが同一なのに依存の更新も CI の
 設定も人数ぶんではなくリポジトリぶん必要になっていた。1 つにまとめて、
@@ -71,7 +71,7 @@ Cloudflare Workers Builds が main への push で動く。設定（下の表）
 | Non-production branch builds | 無効                                 |
 
 **ルートディレクトリはアプリのディレクトリを指す。** Worker 名は、そこに置かれた
-`cloudflare.config.ts`（Void のアプリは `void.config.ts` の `cloudflare.name`）の `name` と一致していなければビルドが落ちる。
+`void.config.ts` の `cloudflare.name` と一致していなければビルドが落ちる。
 
 **build watch paths に `package-lock.json` を含める。** アプリ配下だけを見ていると、
 依存をまとめて更新したときに再デプロイされない。
@@ -84,9 +84,9 @@ Cloudflare Workers Builds が main への push で動く。設定（下の表）
 アプリを追加したら `terraform/config_apps.tf` に足す。足し忘れると、
 リポジトリは繋がっているのにデプロイだけ起きないという状態になる。
 
-**Worker 名は `cloudflare.config.ts` の `name` と一致していなければならない。** 一致しないと
+**Worker 名は `void.config.ts` の `cloudflare.name` と一致していなければならない。** 一致しないと
 Workers Builds が CI 側の名前で上書きし、自分自身への service binding が解決できずに
-デプロイが落ちる。ダッシュボードで Worker を改名したら、`cloudflare.config.ts` も合わせる。
+デプロイが落ちる。ダッシュボードで Worker を改名したら、`void.config.ts` も合わせる。
 
 Worker の改名自体は非破壊で、Worker の実体 (tag) もカスタムドメインも保たれる。
 `account-book` は移行の際に `account-book-on-cf` から改名した。`-on-cf` は
@@ -128,8 +128,7 @@ account-book という名前を Vercel 時代のリポジトリに取られて�
 
 ## スキーマ変更
 
-**D1 のマイグレーションはデプロイ時に自動で適用する。** 旧構成（vinext）の D1 のアプリは
-`cf:deploy` の中で `db:migrate:remote` をデプロイより先に流す。Void のアプリは `void deploy` が
+**D1 のマイグレーションはデプロイ時に自動で適用する。** `void deploy` が
 デプロイの中で（コードを切り替える前に）当てるので、`cf:deploy` に `db:migrate:remote` は要らない
 （適用の記録は `void.config.ts` の `migrations_table: "d1_migrations"` で旧版と同じ表にそろえてある）。
 Deploy command をアプリごとに変えると、ダッシュボードの設定漏れに気付けない。
@@ -141,19 +140,9 @@ Deploy command をアプリごとに変えると、ダッシュボードの設�
 
 データ移行を伴う場合は先に `npx wrangler d1 export <データベース名> --remote` で控えを取る（wrangler は依存に無いので npx で取ってくる）。
 
-## void.config.ts（Void のアプリ）
+## void.config.ts
 
 Worker の設定は `void.config.ts` の `cloudflare` に書く（kcalog が D1 + ログインのお手本）。
 実 ID と公開ホスト名は、`vite build` / `void deploy` / `void db ... --remote` のときだけ環境変数から読み、
 それ以外（開発・型の生成・ローカルのマイグレーション）はローカルの値に固定する。
 Secret は `src/env.ts` で宣言し（値は Terraform が入れる）、平文の設定は `cloudflare.vars` に置く。
-
-## cloudflare.config.ts
-
-Worker の設定（名前・バインディング・カスタムドメインなど）は各アプリの `cloudflare.config.ts` に書く。
-本番の D1 の ID や公開ホスト名をリポジトリに入れていないアプリは、本番ビルド（mode が production）のときだけ
-環境変数（`D1_DATABASE_ID`・`APP_HOSTNAME` など）から埋める。値は Workers Builds の Build variables で、
-`terraform/terraform.tfvars`（追跡しない）に書く。手元の開発ではローカルの値に固定される。
-
-Worker の Secret は `bindings.secret()` で宣言だけする（値は Terraform が入れる）。ここに無い Secret は
-デプロイで消え、値の無い Secret を宣言するとデプロイが落ちる。

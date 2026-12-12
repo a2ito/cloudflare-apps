@@ -26,8 +26,9 @@ export function DeleteMealButton({
         setError("削除できませんでした。もう一度お試しください");
         await router.refresh();
       }
-    } catch {
-      // 通信失敗などで action() が throw したとき。未処理の rejection にしない
+    } catch (error) {
+      // 通信失敗などで action() が throw したとき。未処理の rejection にせず、原因はコンソールに残す
+      console.error("食事の削除に失敗しました", error);
       setError("通信に失敗しました。もう一度お試しください");
     } finally {
       setPending(false);

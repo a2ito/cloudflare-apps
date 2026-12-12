@@ -1,10 +1,10 @@
 import { defineConfig } from "void/config";
 
 /**
- * Void の設定（旧 cloudflare.config.ts）。実 ID と公開ホスト名はリポジトリに含めず、環境変数から埋める。
+ * Void の設定（旧 cloudflare.config.ts）。公開ホスト名はリポジトリに含めず、環境変数から埋める。
  *
- * - D1_DATABASE_ID  本番 D1 の ID
  * - APP_HOSTNAME    公開ホスト名（カスタムドメイン）
+ * - D1_DATABASE_ID  本番 D1 の ID。未設定なら PRODUCTION_D1_DATABASE_ID（CI は起動確認のためローカルの ID を渡すことがある）
  *
  * 環境変数を読むのは本番のビルドとデプロイ（`vite build` / `void deploy`）と、本番の D1 を触る
  * `void db ... --remote` のときだけ。手元の開発（`vite dev`）や型の生成（`void prepare`）、
@@ -12,11 +12,12 @@ import { defineConfig } from "void/config";
  * ローカルの模擬 D1 が本番の ID で分かれたり、ログインの戻り先が本番の URL になったりしないため。
  * Void の設定はモードを受け取れないので、起動したコマンドの名前で見分ける。
  *
- * 本番の D1 の ID は、旧構成ではこのリポジトリに直接書いていた（Build variables には無かった）。
- * 他のアプリと同じく Build variables の D1_DATABASE_ID から読む形にし、リポジトリには置かない。
+ * 本番の D1 の ID は、旧構成と同じくここに直接書く。D1 の ID は秘密ではなく、旧版もリポジトリにあった。
+ * Build variables に D1_DATABASE_ID を足すと Terraform の apply が先に要り、マージだけで済む流れ
+ * （自動マージ）と噛み合わないため、変数にはしない。
  *
- * 本番のビルドとデプロイは、scripts/check-cf-env.mjs が先に未設定を検出して止める。
- * 仮の値のままデプロイすると、カスタムドメインが外れたり、存在しない D1 を参照したりするため。
+ * 本番のビルドとデプロイは、scripts/check-cf-env.mjs が先に APP_HOSTNAME の未設定を検出して止める。
+ * 仮の値のままデプロイすると、カスタムドメインが外れるため。
  *
  * workers.dev とプレビュー URL は使わない（公開 URL はカスタムドメインだけ。Google の許可リダイレクト URI に
  * 含められずログインできない。Terraform の cloudflare_workers_script_subdomain も無効にしている）。
@@ -29,12 +30,6 @@ const isRemoteDbCommand = args.includes("--remote");
 const isProductionCommand =
   isRemoteDbCommand ||
   args.some((arg: string) => arg === "build" || arg === "deploy");
-// --remote で未設定のままだと、ローカル用の仮 ID で本番の D1 を探して分かりにくいエラーになるので、先に止める
-if (isRemoteDbCommand && !process.env.D1_DATABASE_ID) {
-  throw new Error(
-    "void db ... --remote には D1_DATABASE_ID が要る（本番の D1 の ID をシェルに入れてから実行する）",
-  );
-}
 const fromEnv = (name: string): string | undefined =>
   isProductionCommand ? process.env[name] || undefined : undefined;
 
@@ -43,7 +38,11 @@ const fromEnv = (name: string): string | undefined =>
 // 一時フォルダに写して void.config.ts を読むから。アプリの外（../../scripts）を import すると、そこで
 // 見つからずにデプロイが止まる。値がずれていないかは src/server/void-config.test.ts が確かめる
 const LOCAL_D1_DATABASE_ID = "00000000-0000-4000-8000-000000000000";
-const D1_DATABASE_ID = fromEnv("D1_DATABASE_ID") ?? LOCAL_D1_DATABASE_ID;
+// 本番 D1 の ID。package.json の db:migrate:remote も void.config.ts のこの値を使う
+const PRODUCTION_D1_DATABASE_ID = "fd973ecc-ecad-4b93-8fa6-6a8ee576632f";
+const D1_DATABASE_ID = isProductionCommand
+  ? (fromEnv("D1_DATABASE_ID") ?? PRODUCTION_D1_DATABASE_ID)
+  : LOCAL_D1_DATABASE_ID;
 const APP_HOSTNAME = fromEnv("APP_HOSTNAME");
 
 export default defineConfig({

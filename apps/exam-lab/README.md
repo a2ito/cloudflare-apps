@@ -72,7 +72,7 @@ src/
 ├─ components/   ヘッダなど
 ├─ lib/          純粋な関数（allowlist など）
 └─ env.ts        secret の宣言
-public/          robots.txt（検索避け）、favicon、テーマ切り替えのアイコン、.assetsignore
+public/          robots.txt（検索避け）、favicon、テーマ切り替えのアイコン（.assetsignore は置かない。Void が実行時に .vite/manifest.json を読むため）
 ```
 
 ## セットアップ
@@ -124,11 +124,12 @@ main への push を Cloudflare の [Workers Builds](https://developers.cloudfla
 | Deploy command    | `npm run cf:deploy`                    |
 | Git branch        | `main`                                 |
 | Build watch paths | `apps/exam-lab/*`、`package-lock.json` |
-| Build variables   | `D1_DATABASE_ID`, `APP_HOSTNAME`       |
+| Build variables   | `APP_HOSTNAME`                         |
 
-Worker の設定は `void.config.ts`。実 ID と公開ホスト名はリポジトリに含めず、これらの変数から読む
-（旧構成では本番 D1 の ID だけリポジトリに直接書いていたが、他のアプリと同じ Build variables に揃えた）。
-読むのは `vite build`・`void deploy`・`void db ... --remote` のときだけで、手元の開発（`vite dev`）では
+Worker の設定は `void.config.ts`。公開ホスト名はリポジトリに含めず、Build variables の `APP_HOSTNAME` から読む。
+本番 D1 の ID は旧版と同じく `void.config.ts` に直接書いている（秘密ではない。Build variables に足すと
+Terraform の apply が先に要り、自動マージと噛み合わない）。`D1_DATABASE_ID` があればそちらを使う。
+環境変数を読むのは `vite build`・`void deploy`・`void db ... --remote` のときだけで、手元の開発（`vite dev`）では
 シェルに入っていても使わず、ローカルの値に固定する。
 未設定のまま `cf:build` / `cf:deploy` を流すと、最初に止まる（`../../scripts/check-cf-env.mjs`）。
 

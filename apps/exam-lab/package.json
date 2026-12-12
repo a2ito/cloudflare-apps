@@ -13,10 +13,10 @@
     "typecheck": "void prepare && tsc --noEmit",
     "db:generate": "void db generate",
     "db:migrate:local": "void db migrate",
-    "db:migrate:remote": "node ../../scripts/check-cf-env.mjs D1_DATABASE_ID APP_HOSTNAME && void db migrate --remote",
+    "db:migrate:remote": "node ../../scripts/check-cf-env.mjs APP_HOSTNAME && void db migrate --remote",
     "test": "vitest run",
     "test:watch": "vitest",
-    "cf:check-env": "node ../../scripts/check-cf-env.mjs D1_DATABASE_ID APP_HOSTNAME",
+    "cf:check-env": "node ../../scripts/check-cf-env.mjs APP_HOSTNAME",
     "cf:build": "npm run cf:check-env && vite build",
     "cf:deploy": "npm run cf:check-env && void deploy --platform cloudflare"
   },

@@ -36,7 +36,7 @@ npm run lint && npm run format && npm run typecheck && npm test
 ビルドとスモークテストは CI と同じ仮の環境変数で流す。
 
 ```bash
-export D1_DATABASE_ID=00000000-0000-4000-8000-000000000000 APP_HOSTNAME=placeholder.example.com
+export APP_HOSTNAME=placeholder.example.com
 npm run cf:build && ../../scripts/smoke-test.sh
 ```
 
@@ -65,10 +65,11 @@ npm run cf:build && ../../scripts/smoke-test.sh
 
 ## デプロイ設定
 
-- Worker の設定は `void.config.ts`。`D1_DATABASE_ID` と `APP_HOSTNAME` は本番のビルド・デプロイのときだけ
-  Build variables から読む。**`void.config.ts` と `src/db/schema.ts` はアプリのフォルダの外を import しない**
+- Worker の設定は `void.config.ts`。`APP_HOSTNAME` は本番のビルド・デプロイのときだけ
+  Build variables から読む。本番 D1 の ID は旧版と同じく `void.config.ts` に直書き（Build variables にしない。terraform の apply が先に要るため）。**`void.config.ts` と `src/db/schema.ts` はアプリのフォルダの外を import しない**
   （`src/server/void-config.test.ts` が確かめる）
 - secret は `src/env.ts` に宣言する（値は Terraform）。平文の設定は `void.config.ts` の `cloudflare.vars`。ローカルは `.env`
+- **`public/.assetsignore` に `.vite` を書かない**（`src/server/assets.test.ts` が確かめる）。Void は実行時に `/.vite/manifest.json` を読んで CSS と JS のタグを入れるので、外すと全ページの CSS と JS が消える
 - マイグレーションは `void deploy` が当てる（`cf:deploy` に `db:migrate:remote` を入れない）
 
 ## スキーマ変更

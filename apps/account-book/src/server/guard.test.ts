@@ -5,9 +5,9 @@ describe("isUnguarded", () => {
   it.each([
     "/robots.txt",
     "/favicon.ico",
+    "/account-book.png",
     "/assets/pages-client-abc.js",
-    "/api/auth/callback/google",
-    "/api/auth/sign-in/social",
+    "/api/auth/google/callback",
     "/api/login/google",
     "/api/logout",
     "/__void/ready",
@@ -20,6 +20,10 @@ describe("isUnguarded", () => {
     "/api/expenses",
     "/api/categories",
     "/api/authx",
+    // better-auth のほかの入口は公開しない（get-session は持ち主の id を返す）
+    "/api/auth/get-session",
+    "/api/auth/sign-in/social",
+    "/api/auth/callback/google",
     "/api/logoutx",
     "/assetsX/a.js",
     "/robots.txt/x",
@@ -36,7 +40,7 @@ describe("isFormEndpoint", () => {
     "%s は自分のオリジンからだけ受け付ける",
     (path) => expect(isFormEndpoint(path)).toBe(true),
   );
-  it.each(["/api/auth/callback/google", "/api/logoutx", "/"])(
+  it.each(["/api/auth/google/callback", "/api/logoutx", "/"])(
     "%s は対象外",
     (path) => expect(isFormEndpoint(path)).toBe(false),
   );

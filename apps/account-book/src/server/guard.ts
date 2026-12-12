@@ -15,13 +15,16 @@ export const PUBLIC_PAGES: ReadonlySet<string> = new Set([
 const PUBLIC_FILES: ReadonlySet<string> = new Set([
   "/robots.txt",
   "/favicon.ico",
+  // 旧版は静的ファイルとして誰でも取れた。外から参照されていても切れないようにする
+  "/account-book.png",
 ]);
 /** Vite の出力（ブラウザ用の JavaScript と CSS）。画面を描くのに要る */
 const PUBLIC_PREFIXES = ["/assets/"] as const;
 
 /**
  * ログインのガードを通さないパス。
- * - /api/auth/*: better-auth が守る（Google からの戻りを含む）
+ * - /api/auth/google/callback: Google からの戻り（旧版と同じ URL）。state は better-auth が確かめる。
+ *   better-auth のほかの入口（get-session など）は公開しない。持ち主の id を返すものがあるため
  * - /api/login/*・/api/logout: ログイン・ログアウトの入口。セッションの有無を問わない
  * - /__void/ready: デプロイ時の準備完了の確認。ほかの /__void/*（scheduled など）は使っていないので通さない
  *
@@ -29,7 +32,7 @@ const PUBLIC_PREFIXES = ["/assets/"] as const;
  */
 export function isUnguarded(path: string): boolean {
   return (
-    path.startsWith("/api/auth/") ||
+    path === "/api/auth/google/callback" ||
     path.startsWith("/api/login/") ||
     path === "/api/logout" ||
     path === "/__void/ready" ||
@@ -41,7 +44,7 @@ export function isUnguarded(path: string): boolean {
 /**
  * ガードの外でも、画面のフォームから送られてくるものは自分のオリジンからだけ受け付ける。
  * 別サイトから送らせて、他人をログアウトさせたり、ログインを始めさせたりできないようにする。
- * better-auth（/api/auth/*、Google からの戻りを含む）は対象外。
+ * Google からの戻り（/api/auth/google/callback）は Origin が付かないので対象外。
  */
 export function isFormEndpoint(path: string): boolean {
   return path === "/api/logout" || path.startsWith("/api/login/");

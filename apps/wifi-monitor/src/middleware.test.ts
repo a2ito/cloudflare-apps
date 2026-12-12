@@ -60,13 +60,19 @@ describe("未ログイン", () => {
     expect((result as Response).status).toBe(401);
   });
 
-  it("robots.txt と /assets/ と better-auth の入口は通す", async () => {
+  it("robots.txt と /assets/ と Google からの戻りは通す", async () => {
     for (const path of [
       "/robots.txt",
       "/assets/app.js",
-      "/api/auth/get-session",
+      "/api/auth/callback/google",
     ])
       expect((await run(path)).nextCalled).toBe(true);
+  });
+
+  it("better-auth のほかの入口（get-session など）は通さず、ログイン画面へ送る", async () => {
+    const { result, nextCalled } = await run("/api/auth/get-session");
+    expect(nextCalled).toBe(false);
+    expect((result as Response).status).toBe(302);
   });
 
   it("計測値の受信 API（/api/samples）は、ログイン無しでも通す（認証は端末のトークン）", async () => {

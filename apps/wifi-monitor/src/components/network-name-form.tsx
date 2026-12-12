@@ -46,7 +46,8 @@ export function NetworkNameForm({
           {form.error.message}
         </p>
       )}
-      {form.wasSuccessful && !form.error && (
+      {/* 成功すると既定値が送った値になる。保存の後に書き換え始めたら、保存していない名前を「変えました」と出さない */}
+      {form.wasSuccessful && !form.error && !form.hasChanges && (
         <p
           role="status"
           className="text-sm text-emerald-700 dark:text-emerald-400"

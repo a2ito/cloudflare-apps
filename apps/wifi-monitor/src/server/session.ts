@@ -13,7 +13,10 @@ export type HandlerContext = Parameters<Parameters<typeof defineHandler>[0]>[0];
  * ここでもう一度セッションから確かめる（旧構成ではアクションごとに requireUser() していた）。
  */
 export async function requireUser(c: HandlerContext): Promise<AppUser | null> {
-  return c.get("sessionUser") ?? (await getSessionUser(c.req.raw.headers));
+  const checked = c.get("sessionUser");
+  // ミドルウェアが確かめた結果は、未ログイン（null）でも信じる。載せていない（undefined）ときだけ確かめ直す
+  if (checked !== undefined) return checked;
+  return getSessionUser(c.req.raw.headers);
 }
 
 /** 本文は JSON（@void/react の useForm / action() が送る形）。それ以外の形式・壊れた JSON は undefined */

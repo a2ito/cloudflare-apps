@@ -42,8 +42,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# D1 を使うアプリは、テーブルが無いとページの描画で落ちる。ローカルの D1 にスキーマを入れる
-if npm pkg get scripts.db:migrate:local | grep -q "d1-migrate"; then
+# D1 を使うアプリは、テーブルが無いとページの描画で落ちる。ローカルの D1 にスキーマを入れる。
+# 旧構成のアプリは cf（d1-migrate.mjs）、Void のアプリは void db migrate で当てる
+if npm pkg get scripts.db:migrate:local | grep -q -E "d1-migrate|void db migrate"; then
   npm run db:migrate:local >/dev/null
 fi
 

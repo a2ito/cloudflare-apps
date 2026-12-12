@@ -1,19 +1,10 @@
-import Link from "next/link";
-import { deleteMealAction } from "@/app/actions/meals";
+import { Link } from "@void/react";
 import { MealForm } from "@/components/meal-form";
-import { getDb } from "@/db";
-import { listMealsOn } from "@/db/queries";
-import { requireUser } from "@/lib/auth";
-import { formatDay, isDate, shiftDate, today } from "@/lib/date";
+import { DeleteMealButton } from "@/components/delete-meal-button";
+import { formatDay, shiftDate } from "@/lib/date";
+import type { Props } from "./index.server";
 
-export default async function Home({ searchParams }: PageProps<"/">) {
-  const user = await requireUser();
-  const { date } = await searchParams;
-  const todayStr = today();
-  const day = typeof date === "string" && isDate(date) ? date : todayStr;
-
-  const db = await getDb();
-  const meals = await listMealsOn(db, user.id, day);
+export default function Home({ day, todayStr, meals }: Props) {
   const total = meals.reduce((sum, m) => sum + m.kcal, 0);
 
   return (
@@ -64,16 +55,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               <span className="tabular-nums">
                 {meal.kcal.toLocaleString("ja-JP")} kcal
               </span>
-              <form action={deleteMealAction}>
-                <input type="hidden" name="id" value={meal.id} />
-                <button
-                  type="submit"
-                  aria-label={`${meal.foodName} を削除`}
-                  className="px-1 text-zinc-400 hover:text-red-600"
-                >
-                  ×
-                </button>
-              </form>
+              <DeleteMealButton id={meal.id} foodName={meal.foodName} />
             </li>
           ))}
         </ul>

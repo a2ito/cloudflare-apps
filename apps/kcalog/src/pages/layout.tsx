@@ -1,17 +1,9 @@
-import type { Metadata } from "next";
-import Link from "next/link";
-import { getSessionUser, signOutUser } from "@/lib/auth";
+import { Link, useShared } from "@void/react";
+import type { ReactNode } from "react";
+import type { SharedData } from "@/server/shared";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "kcalog",
-  description: "食べたものとカロリーを記録して、1 日の摂取量を振り返るメモ",
-  applicationName: "kcalog",
-};
-
-async function Header() {
-  const user = await getSessionUser();
-
+function Header({ user }: { user: SharedData["user"] }) {
   return (
     <header className="border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
       <div className="mx-auto flex max-w-xl items-center justify-between gap-4 px-4 py-3">
@@ -23,12 +15,8 @@ async function Header() {
             <span className="hidden text-zinc-500 sm:inline">
               {user.name ?? user.email}
             </span>
-            <form
-              action={async () => {
-                "use server";
-                await signOutUser();
-              }}
-            >
+            {/* Cookie を消してリダイレクトさせたいので、Void のフォームではなく素の form で送る */}
+            <form method="post" action="/api/logout">
               <button
                 type="submit"
                 className="text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
@@ -43,17 +31,14 @@ async function Header() {
   );
 }
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+/** 全ページ共通の枠。<html> / <head> は Void が描き、head の中身は void.config.ts の head が決める */
+export default function RootLayout({ children }: { children: ReactNode }) {
+  const shared = useShared<SharedData | undefined>();
+
   return (
-    <html lang="ja">
-      <body className="min-h-dvh antialiased">
-        <Header />
-        {children}
-      </body>
-    </html>
+    <>
+      <Header user={shared?.user ?? null} />
+      {children}
+    </>
   );
 }

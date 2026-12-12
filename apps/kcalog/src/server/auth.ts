@@ -1,11 +1,8 @@
 import { betterAuth } from "better-auth";
-import { nextCookies } from "better-auth/next-js";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { upsertUser } from "@/db/queries";
-import { isSignInAllowed, parseAllowedEmails } from "./allowlist";
-import { getEnv, readEnvString, requireEnvString } from "./cloudflare";
+import { isSignInAllowed, parseAllowedEmails } from "@/lib/allowlist";
+import { getEnv, readEnvString, requireEnvString } from "@/lib/cloudflare";
 
 /**
  * セッションの有効期間。Auth.js の既定（30 日）に揃える。
@@ -81,8 +78,6 @@ async function createAuth() {
     },
     // state を読む前に失敗したときの戻り先。既定の /api/auth/error ではなくログイン画面に出す
     onAPIError: { errorURL: "/login" },
-    // Server Action から呼んだときに Set-Cookie を next/headers の cookies() へ流す
-    plugins: [nextCookies()],
   });
 }
 
@@ -119,9 +114,11 @@ export type AppUser = {
  * セッションは Cookie に載っていて取り消せないため、許可リストから外した人を
  * 次のリクエストから締め出すにはここで毎回見るしかない。
  */
-export async function getSessionUser(): Promise<AppUser | null> {
+export async function getSessionUser(
+  headers: Headers,
+): Promise<AppUser | null> {
   const [auth, env] = await Promise.all([getAuth(), getEnv()]);
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await auth.api.getSession({ headers });
   const user = session?.user;
   if (!user) return null;
 
@@ -148,27 +145,33 @@ export async function getSessionUser(): Promise<AppUser | null> {
   return { id: row.id, ...profile };
 }
 
-/** ログイン済みユーザを返す。未ログインなら /login へリダイレクトする */
-export async function requireUser(): Promise<AppUser> {
-  const user = await getSessionUser();
-  if (!user) redirect("/login");
-  return user;
+/** better-auth の応答の Set-Cookie を引き継いで、location へリダイレクトする */
+function redirectWithCookies(source: Response, location: string): Response {
+  const headers = new Headers({ location });
+  for (const cookie of source.headers.getSetCookie())
+    headers.append("set-cookie", cookie);
+  return new Response(null, { status: 302, headers });
 }
 
-/** Google のログイン画面へ送る。Server Action から呼ぶ */
-export async function signInWithGoogle(): Promise<never> {
+/**
+ * Google の認可画面へ送る。OAuth の state は Cookie に載る。
+ * Next.js の nextCookies() が Set-Cookie を流してくれていた部分は、ここで自分で引き継ぐ。
+ */
+export async function startGoogleSignIn(headers: Headers): Promise<Response> {
   const auth = await getAuth();
-  const result = await auth.api.signInSocial({
+  const response = await auth.api.signInSocial({
     body: { provider: "google", callbackURL: "/", errorCallbackURL: "/login" },
-    headers: await headers(),
+    headers,
+    asResponse: true,
   });
-  if (!result.url) throw new Error("Google のログイン URL を取得できませんでした");
-  redirect(result.url);
+  const { url } = (await response.clone().json()) as { url?: string };
+  if (!url) throw new Error("Google のログイン URL を取得できませんでした");
+  return redirectWithCookies(response, url);
 }
 
-/** ログアウトして /login へ戻す。Server Action から呼ぶ */
-export async function signOutUser(): Promise<never> {
+/** ログアウトして /login へ戻す */
+export async function signOut(headers: Headers): Promise<Response> {
   const auth = await getAuth();
-  await auth.api.signOut({ headers: await headers() });
-  redirect("/login");
+  const response = await auth.api.signOut({ headers, asResponse: true });
+  return redirectWithCookies(response, "/login");
 }

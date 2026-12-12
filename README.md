@@ -2,7 +2,7 @@
 
 Cloudflare Workers で動く Next.js アプリをまとめたモノレポ。ビルドは [vinext](https://vinext.dev)（Vite で Next.js の API を実装したもの）で行う。
 
-[Void](https://void.cloud)（Vite ベースのフレームワーク）への移行を進めている。移行済みのアプリは `void.config.ts` を持つ（いまは number-logic）。
+[Void](https://void.cloud)（Vite ベースのフレームワーク）への移行を進めている。移行済みのアプリは `void.config.ts` を持つ（いまは number-logic と kcalog）。
 
 アプリごとにリポジトリを分けていたが、スタックが同一なのに依存の更新も CI の
 設定も人数ぶんではなくリポジトリぶん必要になっていた。1 つにまとめて、
@@ -71,7 +71,7 @@ Cloudflare Workers Builds が main への push で動く。設定（下の表）
 | Non-production branch builds | 無効                                 |
 
 **ルートディレクトリはアプリのディレクトリを指す。** Worker 名は、そこに置かれた
-`cloudflare.config.ts` の `name` と一致していなければビルドが落ちる。
+`cloudflare.config.ts`（Void のアプリは `void.config.ts` の `cloudflare.name`）の `name` と一致していなければビルドが落ちる。
 
 **build watch paths に `package-lock.json` を含める。** アプリ配下だけを見ていると、
 依存をまとめて更新したときに再デプロイされない。
@@ -128,8 +128,10 @@ account-book という名前を Vercel 時代のリポジトリに取られて�
 
 ## スキーマ変更
 
-**D1 のマイグレーションはデプロイ時に自動で適用する。** D1 を使うアプリは
-`cf:deploy` の中で `db:migrate:remote` をデプロイより先に流す。
+**D1 のマイグレーションはデプロイ時に自動で適用する。** 旧構成（vinext）の D1 のアプリは
+`cf:deploy` の中で `db:migrate:remote` をデプロイより先に流す。Void のアプリは `void deploy` が
+デプロイの中で（コードを切り替える前に）当てるので、`cf:deploy` に `db:migrate:remote` は要らない
+（適用の記録は `void.config.ts` の `migrations_table: "d1_migrations"` で旧版と同じ表にそろえてある）。
 Deploy command をアプリごとに変えると、ダッシュボードの設定漏れに気付けない。
 実際に、README には自動適用と書きながら Deploy command が `npm run cf:deploy` だけになっていて、
 新しいアプリのテーブルが本番に作られなかったことがある。
@@ -138,6 +140,13 @@ Deploy command をアプリごとに変えると、ダッシュボードの設�
 カラムやテーブルを消す変更は 2 回に分けて出す（expand / contract）。
 
 データ移行を伴う場合は先に `npx wrangler d1 export <データベース名> --remote` で控えを取る（wrangler は依存に無いので npx で取ってくる）。
+
+## void.config.ts（Void のアプリ）
+
+Worker の設定は `void.config.ts` の `cloudflare` に書く（kcalog が D1 + ログインのお手本）。
+実 ID と公開ホスト名は、`vite build` / `void deploy` / `void db ... --remote` のときだけ環境変数から読み、
+それ以外（開発・型の生成・ローカルのマイグレーション）はローカルの値に固定する。
+Secret は `src/env.ts` で宣言し（値は Terraform が入れる）、平文の設定は `cloudflare.vars` に置く。
 
 ## cloudflare.config.ts
 

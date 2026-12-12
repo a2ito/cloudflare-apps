@@ -27,17 +27,23 @@ Cloudflare Workers で動く Next.js アプリ群のモノレポ。アプリは 
 ## 新しいアプリを足すとき
 
 - **認証の要らないゲームはアプリを分けない**。`apps/games` に `/<name>` として足す
-- **近い既存アプリを雛形にする**。D1 + Google ログインなら `apps/kcalog`
+- **近い既存アプリを雛形にする**。D1 + Google ログインなら `apps/kcalog`（Void）。
+  認証も DB も無いなら `apps/number-logic`（Void）。まだ vinext のアプリは、先に Void へ移すか、近い vinext のアプリを雛形にする
 - アプリに置くもの
   - `.claude/CLAUDE.md` と `README.md`。README にはデプロイ設定の表を載せる
     （直下の `CLAUDE.md` は Next.js が生成するため `.gitignore` で無視している）
-  - `vite.config.ts` と `cloudflare.config.ts`。実 ID と公開ホスト名はコミットせず、本番ビルドで
-    Build variables から読む（ルート README の「cloudflare.config.ts」）
+  - Void のアプリ: `vite.config.ts` と `void.config.ts`（Worker の設定）、`src/env.ts`（secret の宣言）。
+    実 ID と公開ホスト名はコミットせず、本番ビルドで Build variables から読む（ルート README の「void.config.ts」）。
+    vinext のアプリは `vite.config.ts` と `cloudflare.config.ts`（ルート README の「cloudflare.config.ts」）
   - `.node-version`（いまは 24.23.0）。Workers Builds は Root directory（`apps/<name>`）のこれで Node を選ぶ。
     無いと古い Node（22.16）でビルドされ、`cloudflare.config.ts` を読めずに落ちる（`@cloudflare/vite-plugin` 2.0 と
     `cf` 1.0 は TypeScript の設定を Node の型の除去で読むため）。CI は Node 26 なので、この失敗は CI では見つからない
   - scripts の `cf:build` / `cf:deploy`。環境変数を読むなら `cf:check-env` も置き、両方の先頭で流す。
-    **D1 を使うなら `cf:deploy` に `db:migrate:remote` を含める**
+    Build command は全アプリ共通の `npm run cf:build`（Void でも `cf:check-env && vite build`）。
+    Void の `cf:deploy` は `cf:check-env && void deploy --platform cloudflare`。`void deploy` が D1 のマイグレーションも当てるので、
+    **Void では `cf:deploy` に `db:migrate:remote` を入れない**。vinext で D1 を使うなら `cf:deploy` に含める
+  - Void のページ・認証・D1 の書き方は `apps/kcalog/.claude/CLAUDE.md` の「Void のアプリを書くとき」
+  - `.gitignore` は `.env*`、`.void/`、`.void-wrangler.jsonc`、`.cloudflare/`。`void.lock.json` に実 ID を入れたままコミットしない
 - ルート README のアプリ一覧に行を足す
 
 ### Terraform に足すもの
@@ -57,8 +63,8 @@ Worker の Secret と Workers Builds の設定は `terraform/` で管理する�
 
 リポジトリに残らないので、コマンドや値を提示して手でやってもらう。
 
-- `npx wrangler d1 create`、Google OAuth の承認済みリダイレクト URI の登録
-- Worker 名は `cloudflare.config.ts` の `name` と一致させる
+- `npx cf d1 create`（既存の D1 は作り直さない）、Google OAuth の承認済みリダイレクト URI の登録
+- Worker 名は `cloudflare.config.ts`（Void は `void.config.ts` の `cloudflare.name`）の `name` と一致させる
 
 ### 最初のデプロイ
 

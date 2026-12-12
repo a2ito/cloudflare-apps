@@ -6,7 +6,8 @@
  * キャッシュするのはビルド済みの静的アセットと、オフライン時に見せる
  * 案内ページだけにしている。
  */
-const CACHE = "sakelog-v1";
+// v2: 旧版（Next.js）の /_next/static/ と古い /offline のキャッシュを、有効化のときに捨てる
+const CACHE = "sakelog-v2";
 const OFFLINE_URL = "/offline";
 
 self.addEventListener("install", (event) => {
@@ -34,8 +35,7 @@ self.addEventListener("activate", (event) => {
 /** 内容がハッシュ付きで固定される、キャッシュして安全なアセットか */
 function isStaticAsset(url) {
   return (
-    url.pathname.startsWith("/_next/static/") ||
-    url.pathname.startsWith("/icons/")
+    url.pathname.startsWith("/assets/") || url.pathname.startsWith("/icons/")
   );
 }
 

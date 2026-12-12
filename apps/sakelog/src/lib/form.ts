@@ -1,19 +1,10 @@
 import { z } from "zod";
 
-export type ActionState = { error?: string; success?: string };
-
-export const initialActionState: ActionState = {};
-
-/** FormData を Zod スキーマで検証し、失敗時は先頭のメッセージを返す */
-export function parseForm<T extends z.ZodTypeAny>(
+/** 入力を Zod スキーマで検証し、失敗時は画面にそのまま出す先頭のメッセージを返す */
+export function parseInput<T extends z.ZodTypeAny>(
   schema: T,
-  formData: FormData,
+  raw: unknown,
 ): { ok: true; data: z.infer<T> } | { ok: false; error: string } {
-  const raw: Record<string, unknown> = {};
-  for (const [key, value] of formData.entries()) {
-    if (key.startsWith("$ACTION")) continue;
-    raw[key] = value;
-  }
   const result = schema.safeParse(raw);
   if (!result.success) {
     const first = result.error.issues[0];
@@ -36,7 +27,9 @@ export function optionalText(max = 2000) {
 }
 
 export const idFromForm = z.coerce.number().int().positive();
-export const optionalIdFromForm = z.preprocess(
-  (v) => (v === "" || v === undefined || v === null ? undefined : v),
-  z.coerce.number().int().positive().optional(),
-);
+
+/** URL や本文の ID。不正なら null */
+export function parseId(raw: unknown): number | null {
+  const id = idFromForm.safeParse(raw);
+  return id.success ? id.data : null;
+}

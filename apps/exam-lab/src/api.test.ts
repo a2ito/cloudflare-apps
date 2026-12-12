@@ -209,6 +209,18 @@ describe("試験日程", () => {
     expect(
       (await t.db.select().from(examSessions)).map((row) => row.id),
     ).toEqual([session.id]);
+
+    // 数でない ID は 400（問題の API と揃える）
+    expect(
+      await call(sessionRoute.PUT, {
+        params: { id: "abc" },
+        body: { name: "改名" },
+      }),
+    ).toEqual({ status: 400, json: { error: "invalid-id" } });
+    expect(await call(sessionRoute.DELETE, { params: { id: "abc" } })).toEqual({
+      status: 400,
+      json: { error: "invalid-id" },
+    });
   });
 });
 

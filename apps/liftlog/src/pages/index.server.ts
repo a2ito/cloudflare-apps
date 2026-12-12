@@ -10,6 +10,7 @@ import {
 import { isDate, today } from "@/lib/date";
 import { idSchema } from "@/lib/form";
 import { nextMenu } from "@/lib/training";
+import { toMenuView, toWorkoutView } from "@/lib/view";
 import { parseWorkoutSets } from "@/lib/workout-form";
 import { workoutFormShape } from "@/lib/plan-input";
 import { withUser } from "@/server/action";
@@ -37,10 +38,10 @@ export const loader = defineHandler(async (c) => {
   const chosen = menus.find((m) => String(m.id) === menuParam) ?? suggested;
   return {
     day,
-    menus,
+    menus: menus.map(toMenuView),
     suggestedId: suggested?.id ?? null,
     chosenId: chosen?.id ?? null,
-    done,
+    done: done.map(toWorkoutView),
   };
 });
 

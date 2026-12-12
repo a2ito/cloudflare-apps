@@ -23,6 +23,7 @@ import {
   updateExerciseFormShape,
 } from "@/lib/plan-input";
 import { defineIdAction, withUser } from "@/server/action";
+import { toExerciseView, toMenuView } from "@/lib/view";
 import { requireUser } from "@/server/session";
 
 export type Props = InferProps<typeof loader>;
@@ -36,7 +37,10 @@ export const loader = defineHandler(async (c) => {
     listExercises(db, user.id),
     listMenus(db, user.id),
   ]);
-  return { exercises, menus };
+  return {
+    exercises: exercises.map(toExerciseView),
+    menus: menus.map(toMenuView),
+  };
 });
 
 /**

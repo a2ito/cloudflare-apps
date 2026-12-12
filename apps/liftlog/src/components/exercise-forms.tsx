@@ -1,6 +1,6 @@
 import { useForm } from "@void/react";
 import { useState } from "react";
-import type { Exercise } from "@/db/schema";
+import type { ExerciseView } from "@/lib/view";
 import { useHydrated } from "@/lib/use-hydrated";
 import { emptyExercise, ExerciseFields } from "./exercise-fields";
 import { FormFooter } from "./form-footer";
@@ -36,7 +36,7 @@ export function AddExerciseForm() {
 }
 
 /** 種目の目標を書き換える */
-export function EditExerciseForm({ exercise }: { exercise: Exercise }) {
+export function EditExerciseForm({ exercise }: { exercise: ExerciseView }) {
   const hydrated = useHydrated();
   const [saved, setSaved] = useState("");
   const form = useForm(

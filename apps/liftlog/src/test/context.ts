@@ -52,3 +52,12 @@ export const run = async (
 /** 成功したアクションは何も返さない（Void が 204 にして loader を読み直す。バリデータ付きは 204 を返す） */
 export const succeeded = (response: Response | undefined) =>
   response === undefined || response.status === 204;
+
+/** 入れ子の中も含めて、オブジェクトのどこかに key があるか（ブラウザへ渡す値に持ち主の id が無いことの確認用） */
+export function containsKey(value: unknown, key: string): boolean {
+  if (Array.isArray(value)) return value.some((v) => containsKey(v, key));
+  if (typeof value !== "object" || value === null) return false;
+  return Object.entries(value).some(
+    ([k, v]) => k === key || containsKey(v, key),
+  );
+}

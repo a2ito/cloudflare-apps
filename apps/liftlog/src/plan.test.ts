@@ -15,7 +15,13 @@ import {
   listMenus,
   upsertUser,
 } from "@/db/queries";
-import { fakeContext, run, succeeded, testUser } from "@/test/context";
+import {
+  containsKey,
+  fakeContext,
+  run,
+  succeeded,
+  testUser,
+} from "@/test/context";
 import { createTestEnv, type TestEnv } from "@/test/d1";
 
 let t: TestEnv;
@@ -287,5 +293,18 @@ describe("loader", () => {
     )) as unknown as { exercises: { name: string }[]; menus: unknown[] };
     expect(result.exercises.map((e) => e.name)).toEqual(["ベンチプレス"]);
     expect(result.menus).toEqual([]);
+  });
+
+  it("戻り値のどこにも userId が無い（入れ子も含む）", async () => {
+    const bench = await createExercise(t.db, 1, benchInput);
+    const menu = await createMenu(t.db, 1, "A");
+    await addMenuItem(t.db, 1, menu.id, bench.id);
+
+    const result = (await run(
+      loader,
+      fakeContext({ user: testUser }),
+    )) as unknown as { menus: { exercises: unknown[] }[] };
+    expect(result.menus[0]?.exercises).toHaveLength(1);
+    expect(containsKey(result, "userId")).toBe(false);
   });
 });

@@ -10,8 +10,11 @@ export type HandlerContext = Parameters<Parameters<typeof defineHandler>[0]>[0];
  *
  * ログインはグローバルミドルウェア（src/middleware/auth.ts）が確かめて context に載せている。
  * ただし記録を書き換える操作は、ミドルウェアの例外（unguarded なパス）に頼らず、
- * ここでもう一度セッションから確かめる（旧構成ではアクションごとに requireUser() していた）。
+ * ここでもう一度セッションから確かめる（ミドルウェアが載せていないときだけ）（旧構成ではアクションごとに requireUser() していた）。
  */
 export async function requireUser(c: HandlerContext): Promise<AppUser | null> {
-  return c.get("sessionUser") ?? (await getSessionUser(c.req.raw.headers));
+  const checked = c.get("sessionUser");
+  // ミドルウェアが確かめた結果は、未ログイン（null）でも信じる。載せていない（undefined）ときだけ確かめ直す
+  if (checked !== undefined) return checked;
+  return getSessionUser(c.req.raw.headers);
 }

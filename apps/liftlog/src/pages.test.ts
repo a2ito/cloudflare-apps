@@ -19,7 +19,13 @@ import {
 } from "@/db/queries";
 import type { AppUser } from "@/server/auth";
 import { repsField, weightField } from "@/lib/workout-form";
-import { fakeContext, run, succeeded, testUser } from "@/test/context";
+import {
+  containsKey,
+  fakeContext,
+  run,
+  succeeded,
+  testUser,
+} from "@/test/context";
 import { createTestEnv, type TestEnv } from "@/test/d1";
 
 let t: TestEnv;
@@ -331,6 +337,30 @@ describe("loader", () => {
     )) as unknown as { menus: unknown[]; chosenId: number | null };
     expect(result.menus).toEqual([]);
     expect(result.chosenId).toBeNull();
+  });
+});
+
+describe("ブラウザへ渡す値", () => {
+  it("loader の戻り値のどこにも userId が無い（入れ子も含む）", async () => {
+    const { bench, menu } = await setupMenu();
+    await record({
+      menuId: String(menu.id),
+      performedOn: "2026-09-25",
+      ...sets(bench.id, [["60", "10"]]),
+    });
+    for (const handler of [loader, history.loader]) {
+      const result = await run(handler, fakeContext({ user: testUser }));
+      expect(result).toBeDefined();
+      expect(containsKey(result, "userId")).toBe(false);
+    }
+    // 空でないこと（確認が素通りしていないこと）
+    const home = (await run(
+      loader,
+      fakeContext({ user: testUser }),
+    )) as unknown as {
+      menus: { exercises: unknown[] }[];
+    };
+    expect(home.menus[0]?.exercises).toHaveLength(1);
   });
 });
 

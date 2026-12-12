@@ -1,17 +1,14 @@
 import { useForm } from "@void/react";
-import type { MenuWithExercises } from "@/db/queries";
 import { MAX_REPS, MAX_WEIGHT, WEIGHT_STEP } from "@/lib/limits";
 import { formatWeight } from "@/lib/training";
+import type { MenuView } from "@/lib/view";
 import { useHydrated } from "@/lib/use-hydrated";
 import { repsField, weightField } from "@/lib/workout-form";
 import { FormFooter } from "./form-footer";
 import { inputClass } from "./ui";
 
 /** 予定の重量と回数を入れた初期値。欄名（weight:<種目 ID>:<セット番号>）をキーにした平らな文字列 */
-function plannedValues(
-  menu: MenuWithExercises,
-  day: string,
-): Record<string, string> {
+function plannedValues(menu: MenuView, day: string): Record<string, string> {
   const values: Record<string, string> = {
     menuId: String(menu.id),
     performedOn: day,
@@ -29,13 +26,7 @@ function plannedValues(
  * 今日のメニューの実績入力。記録できたらサーバが「/」へ戻す（次のメニューに進む）。
  * 呼び出し側でメニューと記録の数を key にして作り直し、入力を持ち越さない。
  */
-export function WorkoutForm({
-  menu,
-  day,
-}: {
-  menu: MenuWithExercises;
-  day: string;
-}) {
+export function WorkoutForm({ menu, day }: { menu: MenuView; day: string }) {
   const hydrated = useHydrated();
   const form = useForm("/?record", plannedValues(menu, day), {
     throwOnError: false,

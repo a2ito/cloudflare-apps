@@ -2,6 +2,7 @@ import { defineHandler } from "void";
 import type { InferProps } from "void";
 import { getDb } from "@/db";
 import { deleteWorkout, listWorkouts } from "@/db/queries";
+import { toWorkoutView } from "@/lib/view";
 import { defineIdAction } from "@/server/action";
 import { requireUser } from "@/server/session";
 
@@ -13,7 +14,8 @@ const LIMIT = 50;
 export const loader = defineHandler(async (c) => {
   const user = await requireUser(c);
   if (!user) return c.redirect("/login");
-  return { workouts: await listWorkouts(await getDb(), user.id, LIMIT) };
+  const workouts = await listWorkouts(await getDb(), user.id, LIMIT);
+  return { workouts: workouts.map(toWorkoutView) };
 });
 
 export const actions = {

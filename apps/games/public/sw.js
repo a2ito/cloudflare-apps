@@ -4,9 +4,9 @@
  * ゲームはどれもブラウザの中だけで動き、ログインもないので、一度開いた
  * ページとアセットは圏外でもそのまま遊べるようにキャッシュする。
  * 画面はネットワーク優先にして、つながるときは常に最新を見せる。
- * API（klondike のスコア送信など）は GET 以外なので触らない。
+ * GET 以外のリクエストは触らない。
  */
-const CACHE = "games-v1";
+const CACHE = "games-v2";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -29,7 +29,8 @@ self.addEventListener("activate", (event) => {
 
 /** 内容が URL ごとに固定される、キャッシュ優先で返してよいアセットか */
 function isStaticAsset(url) {
-  if (url.pathname.startsWith("/_next/static/")) return true;
+  // Vite のビルドが出すファイル（名前にハッシュが入る）
+  if (url.pathname.startsWith("/assets/")) return true;
   // public/ 以下の画像やフォント（トランプの絵札、favicon、アイコンなど）
   return /\.(?:svg|png|jpe?g|gif|webp|ico|woff2?)$/.test(url.pathname);
 }

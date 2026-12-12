@@ -10,6 +10,7 @@ export default defineConfig([
     ".next/**",
     ".cloudflare/**",
     ".vinext/**",
+    ".void/**",
     "out/**",
     "build/**",
     "next-env.d.ts",
@@ -19,6 +20,9 @@ export default defineConfig([
   ...nextTs,
   {
     rules: {
+      // Next.js のアプリではないので pages/ は無い。ゲームごとに CSS が違い、フルリロードで行き来するため
+      // <a> を使うのが正しい（<Link> だと前のゲームの CSS が残る）
+      "@next/next/no-html-link-for-pages": "off",
       // Next 16 で error に格上げされた React Compiler 由来のルール。
       // 指摘は妥当だが、直すと描画の流れが変わる。テストの無いアプリで
       // まとめて触ると壊れたことに気づけないため、いったん warn で受ける。

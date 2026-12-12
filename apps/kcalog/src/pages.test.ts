@@ -202,6 +202,28 @@ describe("loader", () => {
     expect(result.meals.map((m) => m.foodName)).toEqual(["朝"]);
   });
 
+  it("戻り値のどこにも userId を含めない（入れ子も含む。ブラウザに渡るため）", async () => {
+    await createMeal(t.db, 1, {
+      eatenOn: "2026-09-25",
+      foodName: "朝",
+      kcal: 300,
+    });
+    const result = await run(
+      loader,
+      fakeContext({ user: testUser, query: { date: "2026-09-25" } }),
+    );
+    // 入れ子の中も含めて、キー名を全部集める
+    const keys = (v: unknown): string[] =>
+      Array.isArray(v)
+        ? v.flatMap(keys)
+        : v !== null && typeof v === "object"
+          ? Object.entries(v).flatMap(([k, x]) => [k, ...keys(x)])
+          : [];
+    const found = keys(result);
+    expect(found).toContain("foodName"); // 空の戻り値で素通りしていないこと
+    expect(found.filter((k) => /^user_?id$/i.test(k))).toEqual([]);
+  });
+
   it("date が不正なら今日にする", async () => {
     const result = (await run(
       loader,

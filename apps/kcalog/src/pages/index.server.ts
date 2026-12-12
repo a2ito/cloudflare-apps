@@ -18,7 +18,9 @@ export const loader = defineHandler(async (c) => {
   const todayStr = today();
   const day = date !== undefined && isDate(date) ? date : todayStr;
 
-  const meals = await listMealsOn(await getDb(), user.id, day);
+  const rows = await listMealsOn(await getDb(), user.id, day);
+  // 行をそのまま返すと userId も SSR の埋め込み JSON と JSON 取得でブラウザに渡る。画面に要る列だけを詰め替える
+  const meals = rows.map(({ id, foodName, kcal }) => ({ id, foodName, kcal }));
   return { day, todayStr, meals };
 });
 

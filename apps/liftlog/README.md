@@ -51,7 +51,7 @@ src/
 ├─ components/   フォーム・削除ボタンなどのクライアントコンポーネント
 ├─ lib/          純粋な関数（training・workout-form・plan-input・date・allowlist など）
 └─ env.ts        secret の宣言
-public/          robots.txt（検索避け）、.assetsignore
+public/          robots.txt（検索避け）
 ```
 
 ## セットアップ

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import type { OgpCheckerMessages } from "@/types/tools";
 
 interface OgpData {
@@ -139,7 +138,9 @@ export default function OgpChecker({ t }: { t: OgpCheckerMessages }) {
               <div className="flex justify-between items-start">
                 <div className="flex-1">
                   <span className="font-medium text-gray-700">{t.image}:</span>
-                  <Image
+                  {/* 取得先は任意のサイトで、画像の最適化を通せないため素の img にしている */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
                     src={ogpData.image}
                     alt="OGP Image"
                     width={600}

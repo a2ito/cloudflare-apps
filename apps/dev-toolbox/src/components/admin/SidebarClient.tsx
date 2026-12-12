@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { Link } from "@void/react";
 import type { Locale } from "@/i18n/config";
 
 type Tool = {

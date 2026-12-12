@@ -1,5 +1,3 @@
-"use client";
-
 type Props = {
   state: "won" | "lost";
   answer: string;

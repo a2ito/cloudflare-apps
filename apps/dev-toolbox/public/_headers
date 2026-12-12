@@ -1,3 +1,4 @@
 # https://developers.cloudflare.com/workers/static-assets/headers
-/_next/static/*
+# Vite のビルドが出すファイルは名前にハッシュが入るので、長くキャッシュしてよい
+/assets/*
   Cache-Control: public,max-age=31536000,immutable

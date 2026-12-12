@@ -1,12 +1,13 @@
 /**
  * インストール可能にするための Service Worker。
  *
- * グループの立替は他のメンバーの記録で変わるので、HTML と Server Actions は
+ * グループの立替は他のメンバーの記録で変わるので、HTML とページアクション（POST）は
  * 一切キャッシュしない。古い精算結果を見せると払い間違いにつながるため。
  * キャッシュするのはビルド済みの静的アセットと、オフライン時に見せる
  * 案内ページだけにしている。
  */
-const CACHE = "warikan-v1";
+// v2: ビルドの出力先が /_next/static/ から /assets/ に変わったので、古いキャッシュを捨てるために上げた
+const CACHE = "warikan-v2";
 const OFFLINE_URL = "/offline";
 
 self.addEventListener("install", (event) => {
@@ -34,8 +35,7 @@ self.addEventListener("activate", (event) => {
 /** 内容がハッシュ付きで固定される、キャッシュして安全なアセットか */
 function isStaticAsset(url) {
   return (
-    url.pathname.startsWith("/_next/static/") ||
-    url.pathname.startsWith("/icons/")
+    url.pathname.startsWith("/assets/") || url.pathname.startsWith("/icons/")
   );
 }
 

@@ -34,15 +34,15 @@
 
 ## 技術構成
 
-| 領域           | 採用技術                                          |
-| -------------- | ------------------------------------------------- |
-| フレームワーク | Next.js 16 (App Router)                           |
-| 実行環境       | Cloudflare Workers ([vinext](https://vinext.dev)) |
-| DB             | Cloudflare D1 + Drizzle ORM                       |
-| 認証           | better-auth + Google OAuth + 許可メールリスト     |
-| グラフ         | React Flow (`@xyflow/react`) + dagre              |
-| UI             | Tailwind CSS v4                                   |
-| テスト         | Vitest + Miniflare（本物の D1 を起動して検証）    |
+| 領域           | 採用技術                                                  |
+| -------------- | --------------------------------------------------------- |
+| フレームワーク | [Void](https://void.cloud)（Vite ベース。React のページ） |
+| 実行環境       | Cloudflare Workers（`void deploy`）                       |
+| DB             | Cloudflare D1 + Drizzle ORM                               |
+| 認証           | better-auth + Google OAuth + 許可メールリスト             |
+| グラフ         | React Flow (`@xyflow/react`) + dagre                      |
+| UI             | Tailwind CSS v4（`@tailwindcss/vite`）                    |
+| テスト         | Vitest + Miniflare（本物の D1 を起動して検証）            |
 
 ## セットアップ
 
@@ -56,13 +56,13 @@ npm ci
 
 # 以降はこのディレクトリで
 
-# 環境変数
-cp .dev.vars.example .dev.vars
+# 環境変数。Void は .env しか読まない（.dev.vars があると起動が止まる）。キーは src/env.ts
+$EDITOR .env
 # AUTH_SECRET は openssl rand -base64 32 で生成
 # AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET は Google Cloud Console で発行
 # ALLOWED_EMAILS にログインを許可するメールアドレスをカンマ区切りで記入
 
-# ローカル D1 にマイグレーションを適用
+# ローカル D1（.void/ の下）にマイグレーションを適用
 npm run db:migrate:local
 
 npm run dev
@@ -75,15 +75,15 @@ Google OAuth の承認済みリダイレクト URI には以下を登録する�
 
 ## よく使うコマンド
 
-| コマンド                               | 用途                                        |
-| -------------------------------------- | ------------------------------------------- |
-| `npm run dev`                          | 開発サーバ                                  |
-| `npm test`                             | テスト（Miniflare で D1 を起動）            |
-| `npm run lint` / `npm run typecheck`   | 静的チェック                                |
-| `npm run db:generate`                  | スキーマ変更からマイグレーション SQL を生成 |
-| `npm run db:migrate:local` / `:remote` | マイグレーション適用                        |
-| `npm run build` / `npm start`          | ビルドして Workers ランタイムでローカル確認 |
-| `npm run cf:deploy`                    | Cloudflare へデプロイ                       |
+| コマンド                               | 用途                                                              |
+| -------------------------------------- | ----------------------------------------------------------------- |
+| `npm run dev`                          | 開発サーバ                                                        |
+| `npm test`                             | テスト（Miniflare で D1 を起動）                                  |
+| `npm run lint` / `npm run typecheck`   | 静的チェック                                                      |
+| `npm run db:generate`                  | スキーマ変更からマイグレーション SQL を生成（`void db generate`） |
+| `npm run db:migrate:local` / `:remote` | マイグレーション適用                                              |
+| `npm run build` / `npm start`          | ビルドして Workers ランタイムでローカル確認                       |
+| `npm run cf:deploy`                    | Cloudflare へデプロイ                                             |
 
 ## デプロイ
 
@@ -99,12 +99,24 @@ main への push を Cloudflare の [Workers Builds](https://developers.cloudfla
 | Build watch paths | `apps/family-tree/*`、`package-lock.json` |
 | Build variables   | `D1_DATABASE_ID`, `APP_HOSTNAME`          |
 
-Worker の設定は `cloudflare.config.ts`。実 ID と公開ホスト名はリポジトリに含めず、これらの変数から読む。
-読むのは本番のビルド（`vite build` とデプロイ）のときだけで、手元の開発ではシェルに入っていても使わない。
+Worker の設定は `void.config.ts`。実 ID と公開ホスト名はリポジトリに含めず、これらの変数から読む。
+読むのは `vite build`・`void deploy`・`void db ... --remote` のときだけで、手元の開発（`vite dev`）ではシェルに入っていても使わない。
 未設定のまま `cf:build` / `cf:deploy` を流すと、最初に止まる（`../../scripts/check-cf-env.mjs`）。
 
-マイグレーションは `npm run cf:deploy` の中でデプロイより先に適用される。カラムやテーブルを消す変更は
-2 回に分けて出す（expand / contract）。
+マイグレーションは `void deploy` がコードを切り替える前に当てる（適用前に D1 の復元点を保存する）。
+適用の記録は旧版と同じ `d1_migrations` 表（`void.config.ts` の `migrations_table`）なので、wrangler で当ててきた本番の D1 に続きから当たる。
+カラムやテーブルを消す変更は 2 回に分けて出す（expand / contract）。
+
+workers.dev とプレビュー URL は使わない（Google の許可リダイレクト URI に含められずログインできない）。`void deploy` は
+新しい版に流量を回す前に `/__void/ready` を `routes` の最初のカスタムドメイン経由で確かめる。`deploy.cloudflare.mode: "atomic"` は使わない。
+Build command（`cf:build`）は CI のビルドとスモークテストでも使うので、ビルドするままにしてある（Workers Builds ではビルドが 2 回走る）。
+
+### 画面とグラフの描画
+
+React Flow は SSR のまま描く（`ssr = false` にしていない）。ノードに幅と高さを渡してあるので、サーバでも配置が決まり、
+ハイドレーションでずれない。OS のダークモードは `useSyncExternalStore` で読んで渡す（`colorMode="system"` は SSR で light に固定されるため）。
+画面の更新は、ページのアクション（`src/pages/trees/[id]/*.server.ts`）を `action()` で呼び、結果を返すアクションは
+`router.refresh()` で読み直す（`src/lib/use-mutation.ts`）。権限は本文ではなく URL の `[id]` の家系図で確かめる。
 
 ### 初回だけ手でやること
 
@@ -116,4 +128,5 @@ Build variables の `D1_DATABASE_ID` に書いてもう一度 apply する（`te
 ログインから 30 日で必ずログインし直しになる。
 
 Secret（`AUTH_SECRET` / `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` / `ALLOWED_EMAILS`）は
-Terraform が入れる。名前は `cloudflare.config.ts` の `env` にも `bindings.secret()` で宣言してある。
+Terraform が入れる。名前は `src/env.ts` に宣言してある（`void deploy` は宣言した secret が Worker に無いと止まる）。
+平文の設定 `BETTER_AUTH_URL` は `void.config.ts` の `cloudflare.vars`。

@@ -1,15 +1,10 @@
-"use client";
-
-import { useActionState, useState } from "react";
-import {
-  deletePersonAction,
-  linkPersonsAction,
-  type PersonActionState,
-  unlinkPersonsAction,
-} from "@/app/actions/persons";
+import { action } from "@void/react";
+import { useState } from "react";
 import type { ParentChild, Partnership, Person } from "@/db/schema";
 import { GENDER_LABELS } from "@/lib/constants";
 import { formatFuzzyDate } from "@/lib/fuzzy-date";
+import { useHydrated } from "@/lib/use-hydrated";
+import { useMutation } from "@/lib/use-mutation";
 import { PersonForm } from "./person-form";
 import {
   dangerButtonClass,
@@ -17,7 +12,7 @@ import {
   inputClass,
   primaryButtonClass,
   secondaryButtonClass,
-  submitKeepingValues,
+  submitForm,
 } from "./ui";
 
 type Mode =
@@ -32,8 +27,6 @@ const RELATION_LABELS = {
   child: "子",
   partner: "配偶者",
 } as const;
-
-const initial: PersonActionState = {};
 
 export function PersonPanel({
   treeId,
@@ -238,7 +231,13 @@ function RelativeList({
   };
   onSelect: (personId: number) => void;
 }) {
-  const [state, action, pending] = useActionState(unlinkPersonsAction, initial);
+  const hydrated = useHydrated();
+  const { state, pending, run } = useMutation((data) =>
+    action("/trees/[id]?unlinkPersons", {
+      params: { id: String(treeId) },
+      data,
+    }),
+  );
   return (
     <div className="space-y-1">
       <h3 className="text-sm font-semibold text-zinc-500">{title}</h3>
@@ -257,21 +256,22 @@ function RelativeList({
                 >
                   {p.name}
                 </button>
-                <form action={action}>
-                  <input type="hidden" name="treeId" value={treeId} />
-                  <input type="hidden" name="kind" value={link.kind} />
-                  <input type="hidden" name="a" value={link.a} />
-                  <input type="hidden" name="b" value={link.b} />
-                  <button
-                    type="submit"
-                    disabled={pending}
-                    aria-label={`${p.name} とのつながりを外す`}
-                    title="つながりを外す"
-                    className="px-1 text-zinc-400 hover:text-red-600"
-                  >
-                    ×
-                  </button>
-                </form>
+                <button
+                  type="button"
+                  disabled={!hydrated || pending}
+                  onClick={() =>
+                    void run({
+                      kind: link.kind,
+                      a: String(link.a),
+                      b: String(link.b),
+                    })
+                  }
+                  aria-label={`${p.name} とのつながりを外す`}
+                  title="つながりを外す"
+                  className="px-1 text-zinc-400 hover:text-red-600 disabled:opacity-50"
+                >
+                  ×
+                </button>
               </li>
             );
           })}
@@ -293,22 +293,24 @@ function LinkForm({
   candidates: Person[];
   onDone: () => void;
 }) {
-  const [state, action, pending] = useActionState(
-    async (prev: PersonActionState, formData: FormData) => {
-      const result = await linkPersonsAction(prev, formData);
-      if (result.success) onDone();
-      return result;
+  const hydrated = useHydrated();
+  const { state, pending, run } = useMutation(
+    (data) =>
+      action("/trees/[id]?linkPersons", {
+        params: { id: String(treeId) },
+        data,
+      }),
+    (done) => {
+      if (done) onDone();
     },
-    initial,
   );
   if (candidates.length === 0)
     return <p className="text-sm text-zinc-500">ほかに人物がいません</p>;
   return (
     <form
-      onSubmit={submitKeepingValues(action)}
+      onSubmit={submitForm(run)}
       className="space-y-2 rounded-md bg-zinc-100 p-3 dark:bg-zinc-900"
     >
-      <input type="hidden" name="treeId" value={treeId} />
       <input type="hidden" name="personId" value={person.id} />
       <div className="flex items-center gap-2 text-sm">
         <select
@@ -346,7 +348,11 @@ function LinkForm({
         </select>
       </div>
       <FormMessage state={state} />
-      <button type="submit" disabled={pending} className={primaryButtonClass}>
+      <button
+        type="submit"
+        disabled={!hydrated || pending}
+        className={primaryButtonClass}
+      >
         つなぐ
       </button>
     </form>
@@ -364,17 +370,19 @@ function DeleteForm({
   onDeleted: () => void;
   onCancel: () => void;
 }) {
-  const [state, action, pending] = useActionState(
-    async (prev: PersonActionState, formData: FormData) => {
-      const result = await deletePersonAction(prev, formData);
-      if (result.success) onDeleted();
-      return result;
+  const hydrated = useHydrated();
+  const { state, pending, run } = useMutation(
+    (data) =>
+      action("/trees/[id]?deletePerson", {
+        params: { id: String(treeId) },
+        data,
+      }),
+    (done) => {
+      if (done) onDeleted();
     },
-    initial,
   );
   return (
-    <form action={action} className="space-y-2">
-      <input type="hidden" name="treeId" value={treeId} />
+    <form onSubmit={submitForm(run)} className="space-y-2">
       <input type="hidden" name="personId" value={person.id} />
       <p className="text-sm">
         {person.name}{" "}
@@ -382,7 +390,11 @@ function DeleteForm({
       </p>
       <FormMessage state={state} />
       <div className="flex gap-2">
-        <button type="submit" disabled={pending} className={dangerButtonClass}>
+        <button
+          type="submit"
+          disabled={!hydrated || pending}
+          className={dangerButtonClass}
+        >
           削除する
         </button>
         <button

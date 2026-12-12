@@ -281,10 +281,10 @@ write("icon-maskable-512.png", 512, { maskable: true });
 write("apple-touch-icon.png", 180, { maskable: true });
 write("favicon-32.png", 32);
 
-// app/favicon.ico は Next.js が自動で <link> に足す。16・32・48 を束ねて粗さを避ける
-const ico = join(process.cwd(), "src", "app", "favicon.ico");
+// /favicon.ico は void.config.ts の head から <link> で指す。16・32・48 を束ねて粗さを避ける
+const ico = join(process.cwd(), "public", "favicon.ico");
 writeFileSync(
   ico,
   encodeIco([16, 32, 48].map((size) => ({ size, png: renderPng(size) }))),
 );
-console.log("src/app/favicon.ico (16/32/48)");
+console.log("public/favicon.ico (16/32/48)");

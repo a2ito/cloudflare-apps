@@ -9,7 +9,8 @@ export async function getAvailableTools(lang: Locale) {
   return tools
     .filter((tool) => tool.enabled)
     .map((tool) => ({
-      ...tool,
+      // ブラウザに渡る（毎ページの HTML に入る）ので、表示に要るものだけにする
+      slug: tool.slug,
       name: t.tools[tool.slug as ToolSlug]?.name ?? tool.slug,
       description: t.tools[tool.slug as ToolSlug]?.description ?? "",
     }));

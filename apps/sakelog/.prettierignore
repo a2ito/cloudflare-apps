@@ -1,0 +1,2 @@
+# drizzle-kit（void db generate）が出力する SQL とスナップショット。手で整形しない
+src/db/migrations/

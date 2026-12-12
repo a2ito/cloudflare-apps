@@ -13,9 +13,6 @@
 # testing
 /coverage
 
-# next.js
-/.next/
-/out/
 
 # production
 /build
@@ -39,12 +36,12 @@ yarn-error.log*
 
 # typescript
 *.tsbuildinfo
-next-env.d.ts
 
-# vinext / cf（ビルド出力、生成した型、ローカルの模擬 D1 などの状態）
+# Void（ビルド出力、生成した型、ローカルの状態。.void-wrangler.jsonc はアカウント ID を含む）
 /dist/
-.vinext/
 .cloudflare/
+.void/
+.void-wrangler.jsonc
 
 # 旧 OpenNext / wrangler の生成物
 /.open-next
@@ -56,10 +53,9 @@ next-env.d.ts
 
 !.dev.vars.example
 
-# Next.js が自動生成する AI エージェント向けルール
+# 旧 Next.js が自動生成していた AI エージェント向けルール（手で書いた約束は .claude/CLAUDE.md に置く）
 AGENTS.md
 CLAUDE.md
-# 手で書いたエージェント向けの約束は共有する（自動生成と場所を分けている）
 !.claude/CLAUDE.md
 # 手元だけの設定は共有しない
 .claude/settings.local.json

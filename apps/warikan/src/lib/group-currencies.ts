@@ -1,9 +1,8 @@
 // グループで使う外貨の登録とレートの自動取得（サーバー側から呼ぶ）。
 import { and, eq } from "drizzle-orm";
-import { getDb, schema } from "./db";
+import type { Db } from "@/db";
+import * as schema from "@/db/schema";
 import { fetchRates } from "./rate-api";
-
-type Db = ReturnType<typeof getDb>;
 
 // 1 グループに登録できる外貨の上限（精算通貨は別枠）
 export const MAX_GROUP_CURRENCIES = 7;

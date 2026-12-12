@@ -10,6 +10,7 @@ export default defineConfig([
     ".next/**",
     ".cloudflare/**",
     ".vinext/**",
+    ".void/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

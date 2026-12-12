@@ -1,7 +1,3 @@
-// src/i18n/lang.ts
+// 対応している言語。足すときは src/pages/<lang>.tsx と <lang>.server.ts、src/locales/<lang>/common.json も置く
 export const LANGS = ["ja", "en"] as const;
 export type Lang = (typeof LANGS)[number];
-
-export function isLang(v: string): v is Lang {
-  return (LANGS as readonly string[]).includes(v);
-}

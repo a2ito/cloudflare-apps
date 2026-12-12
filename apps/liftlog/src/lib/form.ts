@@ -1,20 +1,16 @@
 import { z } from "zod";
 
-export type ActionState = { error?: string; success?: string };
+export type ParseResult<T> =
+  { ok: true; data: T } | { ok: false; error: string };
 
-export const initialActionState: ActionState = {};
-
-/** FormData を Zod スキーマで検証し、失敗時は先頭のメッセージを返す */
-export function parseForm<T extends z.ZodTypeAny>(
+/** 本文を Zod スキーマで検証し、失敗時は先頭のメッセージを返す（画面はそれをそのまま出す） */
+export function parseInput<T extends z.ZodType>(
   schema: T,
-  formData: FormData,
-): { ok: true; data: z.infer<T> } | { ok: false; error: string } {
-  const raw: Record<string, unknown> = {};
-  for (const [key, value] of formData.entries()) {
-    if (key.startsWith("$ACTION")) continue;
-    raw[key] = value;
-  }
-  const result = schema.safeParse(raw);
+  raw: unknown,
+): ParseResult<z.infer<T>> {
+  const result = schema.safeParse(
+    typeof raw === "object" && raw !== null ? raw : {},
+  );
   if (!result.success) {
     const first = result.error.issues[0];
     return { ok: false, error: first ? first.message : "入力内容が不正です" };
@@ -22,7 +18,17 @@ export function parseForm<T extends z.ZodTypeAny>(
   return { ok: true, data: result.data };
 }
 
-export const idFromForm = z.coerce.number().int().positive();
+export const idSchema = z.coerce.number().int().positive();
+
+/** 本文の id を読む。不正なら null */
+export function parseId(raw: unknown): number | null {
+  const id = idSchema.safeParse(
+    typeof raw === "object" && raw !== null
+      ? (raw as { id?: unknown }).id
+      : undefined,
+  );
+  return id.success ? id.data : null;
+}
 
 /**
  * 数値の欄。z.coerce.number() だと空欄が 0 として通ってしまうため、空欄は先に弾く。

@@ -35,3 +35,10 @@ describe("金額欄のレイアウト", () => {
     );
   });
 });
+
+describe("送信ボタン", () => {
+  it("ハイドレーションが済むまで押せない（済む前に送ると入力が消える）", () => {
+    expect(source).toContain("useHydrated()");
+    expect(source).toContain("disabled={!hydrated}");
+  });
+});

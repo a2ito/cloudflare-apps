@@ -1,5 +1,3 @@
-"use client";
-
 import { useId, useRef } from "react";
 import { pickerStartDate } from "@/lib/fuzzy-date";
 import { inputClass } from "./ui";

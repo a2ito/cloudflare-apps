@@ -1,15 +1,15 @@
-import { type FormEvent, startTransition } from "react";
+import type { FormEvent } from "react";
 import type { ActionState } from "@/lib/form";
+import { type ActionData, formValues } from "@/lib/use-mutation";
 
 /**
- * React 19 の <form action> は、アクションが終わると入力欄を初期値に戻す。エラーを返したときも
- * 戻るため、直したい値まで消えてしまう。onSubmit で自分で送り、入力をそのまま残す
+ * フォームを自分で送る。<form action> のままだと、React 19 はアクションが終わると入力欄を
+ * 初期値に戻し、エラーを返したときも直したい値まで消えてしまう。onSubmit で送り、入力をそのまま残す
  */
-export function submitKeepingValues(action: (formData: FormData) => void) {
+export function submitForm(run: (data: ActionData) => Promise<void>) {
   return (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    startTransition(() => action(formData));
+    void run(formValues(event.currentTarget));
   };
 }
 
@@ -25,7 +25,7 @@ export const secondaryButtonClass =
 export const dangerButtonClass =
   "rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950";
 
-/** サーバーアクションの結果を出す */
+/** アクションの結果を出す */
 export function FormMessage({ state }: { state: ActionState }) {
   if (state.error)
     return (

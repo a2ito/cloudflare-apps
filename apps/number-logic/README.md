@@ -1,6 +1,6 @@
 # Number Logic
 
-数独をベースにしたロジックパズルゲームです。Next.js App Router と Cloudflare Workers 上で動作し、ブラウザだけでプレイできます。
+数独をベースにしたロジックパズルゲームです。[Void](https://void.cloud)（Vite ベースのフレームワーク）と Cloudflare Workers 上で動作し、ブラウザだけでプレイできます。
 
 ---
 
@@ -19,7 +19,7 @@
 
 ### 使用技術
 
-- Next.js (App Router)
+- Void (Vite + React)
 - TypeScript
 - Tailwind CSS
 - Cloudflare Workers
@@ -45,12 +45,14 @@
 ### ディレクトリ構成（抜粋）
 
 ```
-app/
-├─ layout.tsx        # テーマ初期化（dark class）
-├─ page.tsx          # トップページ
-└─ game/
-   ├─ page.tsx       # Suspense ラッパー（Server Component）
-   └─ GameClient.tsx # ゲーム本体（Client Component）
+src/
+├─ pages/
+│  ├─ layout.tsx          # 全ページ共通の枠（globals.css）
+│  ├─ index.tsx           # トップページ
+│  ├─ game.tsx            # ゲーム画面
+│  └─ game.server.ts      # クエリの難易度を検証して props にする
+└─ components/
+   └─ GameClient.tsx      # ゲーム本体
 ```
 
 ### 開発・起動方法
@@ -60,7 +62,7 @@ npm install
 npm run dev
 ```
 
-Cloudflare Workers へは [vinext](https://vinext.dev) でデプロイする（main への push で Workers Builds が `npm run cf:build` / `npm run cf:deploy` を流す）。
+Cloudflare Workers へは Void の `void deploy` でデプロイする（main への push で Workers Builds が `npm run cf:build` / `npm run cf:deploy` を流す）。Worker の設定は `void.config.ts`。
 
 ### 今後の拡張アイデア
 
@@ -77,7 +79,7 @@ Cloudflare Workers へは [vinext](https://vinext.dev) でデプロイする（m
 ### Overview
 
 **Number Logic** is a browser-based logic puzzle game inspired by Sudoku.
-It runs on **Next.js App Router** and **Cloudflare Workers**, and requires no backend server.
+It runs on **Void** (a Vite-based framework) and **Cloudflare Workers**, and requires no backend server.
 
 ### Features
 
@@ -90,7 +92,7 @@ It runs on **Next.js App Router** and **Cloudflare Workers**, and requires no ba
 
 ### Tech Stack
 
-- Next.js (App Router)
+- Void (Vite + React)
 - TypeScript
 - Tailwind CSS
 - Cloudflare Workers
@@ -109,12 +111,14 @@ It runs on **Next.js App Router** and **Cloudflare Workers**, and requires no ba
 ### Project Structure (excerpt)
 
 ```
-app/
-├─ layout.tsx        # Theme initialization (dark class)
-├─ page.tsx          # Home page
-└─ game/
-   ├─ page.tsx       # Suspense wrapper (Server Component)
-   └─ GameClient.tsx # Main game logic (Client Component)
+src/
+├─ pages/
+│  ├─ layout.tsx          # Shared layout (globals.css)
+│  ├─ index.tsx           # Home page
+│  ├─ game.tsx            # Game page
+│  └─ game.server.ts      # Validates the difficulty query and passes it as props
+└─ components/
+   └─ GameClient.tsx      # Main game logic
 ```
 
 ### Development
@@ -124,7 +128,7 @@ npm install
 npm run dev
 ```
 
-It is deployed to Cloudflare Workers with [vinext](https://vinext.dev) (Workers Builds runs `npm run cf:build` / `npm run cf:deploy` on push to main).
+It is deployed to Cloudflare Workers with Void's `void deploy` (Workers Builds runs `npm run cf:build` / `npm run cf:deploy` on push to main).
 
 ### Puzzle Generation Logic
 

@@ -1,14 +1,17 @@
 # CLAUDE.md
 
-Wi-Fi の通信状況を記録するアプリ「wifi-monitor」。Next.js 16 (App Router) を Cloudflare Workers で動かし、
-DB は D1、認証は better-auth + Google OAuth。ビルドとデプロイは vinext。
+Wi-Fi の通信状況を記録するアプリ「wifi-monitor」。[Void](https://void.cloud)（Vite ベース。React のページ）を
+Cloudflare Workers で動かし、DB は D1、認証は better-auth + Google OAuth。
 計測は端末のエージェントが行い、`POST /api/samples` に端末のトークンで送る。
 技術構成・API・セットアップ手順は `README.md` を読む。
+
+Void のページ・認証・D1・デプロイの書き方は `apps/kcalog/.claude/CLAUDE.md` の「Void のアプリを書くとき」と同じ。
+このファイルには wifi-monitor 固有の約束だけを書く。
 
 このファイルには、毎回思い出してほしい約束だけを書く。
 
 置き場所がリポジトリ直下ではなく `.claude/` なのは、直下の `CLAUDE.md` を
-Next.js が自動生成するため `.gitignore` で無視しているから。
+旧構成の Next.js が自動生成していたため `.gitignore` で無視しているから。
 
 ## PR の出し方
 
@@ -26,8 +29,8 @@ Next.js が自動生成するため `.gitignore` で無視しているから。
 ```bash
 npm ci
 
-# typecheck は cloudflare.config.ts から Env の型（.cloudflare/types）を作ってから走る
-npm run lint && npm run typecheck && npm test
+# 以降はこのディレクトリで。typecheck は void prepare で型（.void/）を作ってから走る
+npm run lint && npm run format && npm run typecheck && npm test
 ```
 
 ## コードの約束
@@ -45,16 +48,19 @@ npm run lint && npm run typecheck && npm test
 - **D1 の 1 文のバインド変数は 100 個まで**。`samples` の一括挿入は `insertSamples` が 9 行ずつに分けている。
   列を足したら `ROWS_PER_INSERT` と、1 回の受信のクエリ数（Free プランは 1 起動 50 まで）を見直す
 - **D1 は JS の数値を REAL で渡す**。SQL で整数の割り算をしたい値はバインドせず埋める（`getSeries` の区間幅）
-- **`"use server"` のファイルからは非同期関数と型しか export できない**。共有する定数は `src/lib/limits.ts` に置く
+- **`POST /api/samples` だけがログインのガードの外**（`src/server/guard.ts` の `isUnguarded`）。URL と認証方式（Bearer トークン）は
+  配った端末のエージェントが使っているので変えない。ガードの外を増やすときはパスを 1 つずつ足し、`/api/` 全体は通さない
+- **loader の戻り値に `user_id`・トークンのハッシュを入れない**。画面に要る列だけを選んで返す（`src/pages.test.ts` が見張る）
+- トークンは端末の登録アクション（`src/pages/index.server.ts` の `create`、結果を返すので `reload: false`）が 1 回だけ返す
 - コメントには「なぜそうなっているか」を書く。コードを読めば分かることは書かない
 
 ## テスト
 
-- Vitest。拾うのは `src/**/*.test.ts` のみ
+- Vitest。拾うのは `src/**/*.test.ts(x)` と `agent/src/**/*.test.ts`。`src/pages/`・`src/routes/`・`src/middleware/` にはテストを置かない（画面・ルートとして読まれる）
 - D1 は Miniflare で本物を起動して検証する（`src/test/d1.ts`）。マイグレーションは
-  `drizzle/` の SQL をそのまま適用する
+  `src/db/migrations/` の SQL をそのまま適用する
 
 ## スキーマ変更
 
-- `npm run db:generate` で生成する。`drizzle/` の SQL とスナップショットは手で書かない
+- `npm run db:generate`（`void db generate`）で生成する。`src/db/migrations/` の SQL とスナップショットは手で書かない
 - **消す変更は 2 回に分ける**（expand / contract）

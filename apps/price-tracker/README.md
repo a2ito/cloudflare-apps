@@ -2,7 +2,7 @@
 
 商品ごとに店舗別の価格を記録し、容量あたりの単価で最安値を比較する個人用 Web アプリ。
 
-- Next.js 16 (App Router) + [vinext](https://vinext.dev) → Cloudflare Workers
+- [Void](https://void.cloud)（`void` / `@void/react`）+ Vite → Cloudflare Workers。画面は `src/pages/`、API は `src/routes/`
 - D1 (Drizzle ORM) / R2（商品画像）
 - better-auth + Google ログイン。`ALLOWED_EMAILS` に載せたアカウントだけ利用可
 
@@ -62,7 +62,7 @@
 
 以前は Worker 上の Route Handler (`/api/images`) が認証を確かめてから R2 を読んでいた。
 ただしトップページが商品数ぶんのサムネイルを並べるため、一覧を 1 回開くだけで商品数ぶんの
-Worker が起動し、その全てで Auth.js のセッション復号が走っていた。
+Worker が起動し、その全てでセッション復号が走っていた。
 
 **引き換えに、画像は URL を知っていれば認証なしで取得できる。** キーが UUID v4 で推測できない
 ことに依存している。バケットの一覧は公開されないため列挙もできない。商品名・価格・履歴は D1 に
@@ -72,13 +72,32 @@ Worker が起動し、その全てで Auth.js のセッション復号が走っ�
 コンポーネントからも呼ぶため `NEXT_PUBLIC_` 付きで、`vite build` 時に値が埋め込まれる。
 実行時の環境変数では差し替わらないので、変えたら再ビルドが要る。
 
-基底 URL が無いときは `/api/images` へ落ちる。`src/app/api/images/[...key]/route.ts` が
+基底 URL が無いときは `/api/images` へ落ちる。`src/routes/api/images/[...key].ts` が
 その経路で、手元では画像が Miniflare のローカル R2 に入りカスタムドメインから取れないため
-必ず要る。本番でも基底 URL を渡し忘れたときは、CPU 削減が効かないだけで画像は出る。
+必ず要る。R2 は `IMAGES_BUCKET` バインディング（`void.config.ts` の `r2_buckets`）で読む。
+この経路はログインが要り、未ログインは旧版どおり 302 ではなく **401** を返す
+（`/api/` 配下は `src/middleware/auth.ts` が 401 にする）。本番でも基底 URL を渡し忘れたときは、
+CPU 削減が効かないだけで画像は出る。
 
 **以前はここで例外を投げていた。** 渡し忘れに気づかず Worker 経由へ戻るのを避ける意図
 だったが、このアプリは全ページが動的レンダリングのため `imageUrl()` はビルド時に呼ばれず、
 ビルドは通ってしまう。結果として本番のトップページが 500 になった。落とすより遅い方がよい。
+
+`NEXT_PUBLIC_IMAGES_BASE_URL` という名前は Build variables のまま変えていない。`vite.config.ts` の
+`define` が `process.env.NEXT_PUBLIC_IMAGES_BASE_URL` へ埋め込む。
+
+### ログインのガード
+
+全リクエストを `src/middleware/auth.ts` が見る。ガードの外は `src/server/guard.ts` の `PUBLIC_FILES`
+（robots.txt・manifest・アイコン・sw.js）、`/login`、ログインの入口（`/api/auth/*` と
+`/api/login/google`・`/api/logout`）、`/assets/`、`/__void/ready` だけ。未ログインは画面なら `/login`
+へ 302、`/api/` と書き込みは 401。書き込みは Origin が同じものだけ通す（CSRF）。
+Cron は無いので、`/__void/*` は `ready` 以外を通していない。
+
+### 静的ファイル
+
+`public/` に置く（`manifest.webmanifest`・`robots.txt`・アイコン・`sw.js`）。Service Worker は
+`/assets/`（ビルドしたハッシュ付きの JS・CSS）だけをキャッシュする。
 
 ## CI / CD
 
@@ -98,7 +117,7 @@ main への push を Cloudflare が検知し、ビルドしてデプロイする
 
 Workers Builds の設定は Cloudflare ダッシュボードの **Settings > Build** で行う。
 モノレポなので **root directory にこのアプリのディレクトリを指す**。Worker 名は
-`cloudflare.config.ts` の `name` と一致していなければビルドが落ちる。
+`void.config.ts` の `cloudflare.name` と一致していなければビルドが落ちる。
 
 | 項目              | 値                                                              |
 | ----------------- | --------------------------------------------------------------- |
@@ -109,16 +128,14 @@ Workers Builds の設定は Cloudflare ダッシュボードの **Settings > Bui
 | Build watch paths | `apps/price-tracker/*`、`package-lock.json`                     |
 | Build variables   | `D1_DATABASE_ID`, `APP_HOSTNAME`, `NEXT_PUBLIC_IMAGES_BASE_URL` |
 
-Worker の設定は `cloudflare.config.ts`。実 ID と公開ホスト名はリポジトリに含めず、これらの変数から読む。
+Worker の設定は `void.config.ts`。実 ID と公開ホスト名はリポジトリに含めず、これらの変数から読む。
 読むのは本番のビルド（`vite build` とデプロイ）のときだけで、手元の開発ではシェルに入っていても使わない。
 未設定のまま `cf:build` / `cf:deploy` を流すと、最初に止まる（`../../scripts/check-cf-env.mjs`）。
 `NEXT_PUBLIC_IMAGES_BASE_URL` も同じく検出する（渡し忘れても画像は出るが、Worker 経由に戻って CPU 削減が効かなくなるため）。
 
-`@emnapi/core` と `@emnapi/runtime` は直接使わないが、Tailwind の wasm パッケージが
-要求する版が lock に記録されず `npm ci` が同期エラーになるため、明示的に依存へ加えている。
-
-マイグレーションは `npm run cf:deploy` の中でデプロイより先に適用されるので、手で流す必要はない。
-`&&` で繋いでいるため、適用に失敗したらデプロイも行われず、古いコードが動き続ける。
+マイグレーション（`src/db/migrations/`）は `npm run cf:deploy`（`void deploy`）がデプロイの中で適用するので、
+手で流す必要はない。適用に失敗したらデプロイも行われず、古いコードが動き続ける。適用の記録は
+旧版と同じ `d1_migrations` 表（`migrations_table`）に残るので、既存の本番 DB へそのまま続けて流せる。
 
 ## セットアップ
 
@@ -135,11 +152,10 @@ Worker の設定は `cloudflare.config.ts`。実 ID と公開ホスト名はリ�
 ### 2. ローカル環境変数
 
 ```sh
-cp .dev.vars.example .dev.vars
 openssl rand -base64 32   # AUTH_SECRET に貼る
 ```
 
-`.dev.vars` に `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` / `ALLOWED_EMAILS` を記入する。
+`.env` に `AUTH_SECRET` / `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` / `ALLOWED_EMAILS` を記入する。
 
 ### 3. ローカル DB のマイグレーション
 
@@ -150,7 +166,7 @@ npm run db:migrate:local
 ### 4. 開発サーバ
 
 ```sh
-npm run dev        # vite dev（bindings は miniflare 経由で利用可）
+npm run dev        # vite dev（D1・R2 は miniflare のローカル）
 npm run build && npm start   # ビルドして Workers ランタイムで確認
 ```
 
@@ -159,33 +175,33 @@ npm run build && npm start   # ビルドして Workers ランタイムで確認
 ```sh
 npm test             # Vitest 一括実行
 npm run test:watch
-npm run typecheck    # cf workers types + vinext typegen + tsc
+npm run typecheck    # void prepare（型の生成）+ tsc
 npm run lint
 ```
 
-DB / R2 を使うテストは Miniflare（workerd）上の本物の D1 / R2 を起動し、`drizzle/` のマイグレーション SQL をそのまま適用する。
-サーバーアクションは認証・Cloudflare コンテキスト・`revalidatePath` / `redirect` だけをモックして実行する。
+DB / R2 を使うテストは Miniflare（workerd）上の本物の D1 / R2 を起動し、`src/db/migrations/` のマイグレーション SQL をそのまま適用する。
+アクションと loader は、ログインの確認と Cloudflare コンテキストだけをモックし、`src/test/context.ts` の
+`fakeContext` で呼ぶ。ミドルウェア・ページ・ルートのテストは `src/pages` などに置けないので `src/` 直下と `src/server/` に置く。
 
 ## デプロイ
 
 ```sh
 npm run cf:build
-npm run cf:deploy   # マイグレーション適用も含む
+npm run cf:deploy   # void deploy（マイグレーション適用も含む）
 ```
 
 ログインのセッションは暗号化した Cookie だけで持つ（better-auth のステートレス構成。サーバ側に
 セッションの表は無い）。使っていても延びず、ログインから 30 日で必ずログインし直しになる。
 
 Secret（`AUTH_SECRET` / `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` / `ALLOWED_EMAILS`）は
-Terraform が入れる（ルートの `terraform/`）。名前は `cloudflare.config.ts` の `env` にも
-`bindings.secret()` で宣言してある。宣言していない secret / 変数はデプロイで消える。
+Terraform が入れる（ルートの `terraform/`）。名前は `src/env.ts` に宣言してある。宣言していない secret / 変数はデプロイで消える。
 
 ## スキーマ変更
 
 `src/db/schema.ts` を編集して以下を実行する。
 
 ```sh
-npm run db:generate          # drizzle/ に SQL を生成
+npm run db:generate          # src/db/migrations/ に SQL を生成（void db generate）
 npm run db:migrate:local
 ```
 

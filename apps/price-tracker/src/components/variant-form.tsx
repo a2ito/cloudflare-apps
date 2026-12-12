@@ -1,9 +1,7 @@
-"use client";
-
-import { useActionState, useEffect, useRef } from "react";
+import { action } from "@void/react";
 import type { Unit, Variant } from "@/db/schema";
-import { initialActionState, type ActionState } from "@/lib/form";
-import { Field, FormMessage, inputClass, LinkButton, SubmitButton } from "./ui";
+import type { SendAction } from "@/lib/use-action";
+import { ActionForm, Field, inputClass, LinkButton, SubmitButton } from "./ui";
 
 /** 荷姿の入力欄。商品の登録フォームでも使う */
 export function VariantFields({
@@ -47,29 +45,39 @@ export function VariantFields({
 }
 
 type Props = {
-  action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   productId: number;
   unit: Unit;
   /** 渡すと編集フォームになる */
   variant?: Variant;
 };
 
-export function VariantForm({ action, productId, unit, variant }: Props) {
-  const [state, formAction] = useActionState(action, initialActionState);
-  const formRef = useRef<HTMLFormElement>(null);
+export function VariantForm({ productId, unit, variant }: Props) {
   const isEdit = variant !== undefined;
 
-  // 追加に成功したら入力欄を初期状態へ戻す
-  useEffect(() => {
-    if (isEdit || !state.success) return;
-    formRef.current?.reset();
-  }, [state, isEdit]);
+  // 追加は商品ページ、編集は荷姿の編集ページのアクションへ送る（編集は成功すると商品ページへ戻る）
+  const send: SendAction = (data) =>
+    variant
+      ? action("/products/[id]/variants/[variantId]/edit", {
+          params: { id: String(productId), variantId: String(variant.id) },
+          data,
+        })
+      : action("/products/[id]?createVariant", {
+          params: { id: String(productId) },
+          data,
+        });
 
   return (
-    <form ref={formRef} action={formAction} className="space-y-4">
+    <ActionForm
+      send={send}
+      successMessage={isEdit ? undefined : "荷姿を追加しました"}
+      // 追加に成功したら入力欄を初期状態へ戻す
+      onSuccess={(form) => {
+        if (!isEdit) form.reset();
+      }}
+      className="space-y-4"
+    >
       <input type="hidden" name="productId" value={productId} />
       {variant && <input type="hidden" name="id" value={variant.id} />}
-      <FormMessage state={state} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <VariantFields variant={variant} unit={unit} />
       </div>
@@ -81,6 +89,6 @@ export function VariantForm({ action, productId, unit, variant }: Props) {
           <LinkButton href={`/products/${productId}`}>キャンセル</LinkButton>
         )}
       </div>
-    </form>
+    </ActionForm>
   );
 }

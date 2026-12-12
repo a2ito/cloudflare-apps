@@ -1,14 +1,10 @@
 # CLAUDE.md
 
-お酒の記録アプリ「さけログ」。Next.js 16 (App Router) を Cloudflare Workers で動かし、
-DB は D1、写真は R2 に置く。認証は better-auth + Google OAuth、ビルドとデプロイは vinext。
+お酒の記録アプリ「さけログ」。Void（Vite ベースの React フレームワーク）を Cloudflare Workers で動かし、
+DB は D1、写真は R2 に置く。認証は better-auth + Google OAuth。
 技術構成・セットアップ手順・設計の背景は `README.md` を読む。
 
 このファイルには、毎回思い出してほしい約束だけを書く。
-
-置き場所がリポジトリ直下ではなく `.claude/` なのは、直下の `CLAUDE.md` を
-Next.js が自動生成するため `.gitignore` で無視しているから。Claude Code は
-`./CLAUDE.md` と `./.claude/CLAUDE.md` のどちらも読む。
 
 ## PR の出し方
 
@@ -28,11 +24,12 @@ Next.js が自動生成するため `.gitignore` で無視しているから。C
 ```bash
 npm ci
 
-# typecheck は cloudflare.config.ts から Env の型（.cloudflare/types）を作ってから走る
-npm run lint && npm run typecheck && npm test
+# typecheck は void prepare で型（.void/）を作ってから走る
+npm run lint && npm run format && npm run typecheck && npm test
 ```
 
-クライアントコンポーネントや Server Action を触ったときは `npm run build` も通す。
+ページやクライアントコンポーネントを触ったときは、CI と同じダミー値で `cf:build` も通す
+（`D1_DATABASE_ID=x APP_HOSTNAME=x.example.com NEXT_PUBLIC_PHOTOS_BASE_URL=https://p.example.com npm run cf:build`）。
 サーバ専用のモジュールをクライアントから読んでしまう壊れ方は、型チェックでは出ない。
 
 ## コードの約束
@@ -58,19 +55,26 @@ npm run lint && npm run typecheck && npm test
   クライアントから読むモジュール（`photo-limits` / `categories` / `ratings` /
   `ingredients` / `shop-url` など）は
   env にも drizzle にも触れない。触れるもの（`photos` / `cloudflare`）を
-  `"use client"` のファイルから import するとビルドが壊れる
+  `.tsx` から辿れる場所で import するとビルドが壊れる
+- **loader の戻り値に持ち主の id（`authorId` / `userId`）を入れない**。画面用の型（`DrinkView` /
+  `DrinkCardView`）を返す。SSR の埋め込み JSON でブラウザに渡るため（`pages.test.ts` が検証）
+- **`/api/` の未ログインは 401**（ログイン画面へ 302 にしない）。better-auth の入口は Google の戻り
+  （`/api/auth/callback/google`）だけ。ガードの例外もそこだけ（`src/server/guard.ts`）
+- **`public/.assetsignore` に `.vite` を書かない**。Void が実行時に読む（`assets.test.ts`）
+- **`action()` で呼ぶボタンは失敗を `role="alert"` で出す**（`ActionButton`）
 - コメントには「なぜそうなっているか」を書く。コードを読めば分かることは書かない
 
 ## テスト
 
-- Vitest。環境は node で、拾うのは `src/**/*.test.ts` のみ（`.tsx` は拾わない）
+- Vitest。環境は node で、拾うのは `src/**/*.test.ts` のみ（`.tsx` は拾わない）。
+  `src/pages/` `src/routes/` `src/middleware/` にはテストを置かない（Void がルートにしてしまう）
 - D1 / R2 は Miniflare で本物を起動して検証する（`src/test/d1.ts`）。
-  マイグレーションは `drizzle/` の SQL をそのまま適用するので、本番とスキーマがずれない
+  マイグレーションは `src/db/migrations/` の SQL をそのまま適用するので、本番とスキーマがずれない
 - DOM を動かすテストは持てない。コンポーネントは、壊れると気づきにくい約束だけを
   ソースを読む形のテストで守る（`drink-form.test.ts` / `photo-gallery.test.ts`）
 
 ## スキーマ変更
 
-- `npm run db:generate` で生成する。`drizzle/` の SQL とスナップショットは手で書かない
+- `npm run db:generate` で生成する。`src/db/migrations/` の SQL とスナップショットは手で書かない
 - **消す変更は 2 回に分ける**（expand / contract）。マイグレーションはデプロイの
   直前に当たるため、「新しいスキーマ + 古いコード」が数分間同時に存在する

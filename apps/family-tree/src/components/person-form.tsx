@@ -1,10 +1,4 @@
-"use client";
-
-import { useActionState } from "react";
-import {
-  type PersonActionState,
-  savePersonAction,
-} from "@/app/actions/persons";
+import { action } from "@void/react";
 import type { Person } from "@/db/schema";
 import {
   GENDER_LABELS,
@@ -12,15 +6,10 @@ import {
   MAX_NOTE,
   MAX_PERSON_NAME,
 } from "@/lib/constants";
+import { useHydrated } from "@/lib/use-hydrated";
+import { useMutation } from "@/lib/use-mutation";
 import { DateField } from "./date-field";
-import {
-  FormMessage,
-  inputClass,
-  primaryButtonClass,
-  submitKeepingValues,
-} from "./ui";
-
-const initial: PersonActionState = {};
+import { FormMessage, inputClass, primaryButtonClass, submitForm } from "./ui";
 
 /**
  * 人物の追加・編集フォーム。
@@ -43,18 +32,20 @@ export function PersonForm({
   onSaved: (personId: number) => void;
   onCancel?: () => void;
 }) {
-  const [state, action, pending] = useActionState(
-    async (prev: PersonActionState, formData: FormData) => {
-      const result = await savePersonAction(prev, formData);
-      if (result.success && result.personId) onSaved(result.personId);
-      return result;
+  const hydrated = useHydrated();
+  const { state, pending, run } = useMutation(
+    (data) =>
+      action("/trees/[id]?savePerson", {
+        params: { id: String(treeId) },
+        data,
+      }),
+    (done) => {
+      if (done?.personId) onSaved(done.personId);
     },
-    initial,
   );
 
   return (
-    <form onSubmit={submitKeepingValues(action)} className="space-y-3">
-      <input type="hidden" name="treeId" value={treeId} />
+    <form onSubmit={submitForm(run)} className="space-y-3">
       {person && <input type="hidden" name="personId" value={person.id} />}
       {relativeOf !== undefined && kind && (
         <>
@@ -125,7 +116,11 @@ export function PersonForm({
       </label>
       <FormMessage state={state} />
       <div className="flex gap-2">
-        <button type="submit" disabled={pending} className={primaryButtonClass}>
+        <button
+          type="submit"
+          disabled={!hydrated || pending}
+          className={primaryButtonClass}
+        >
           {submitLabel}
         </button>
         {onCancel && (

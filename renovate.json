@@ -21,30 +21,10 @@
       "automergeStrategy": "squash"
     },
     {
-      "description": "Next.js と、それを Workers で動かす vinext・@cloudflare/vite-plugin・cf は 1 本の PR にまとめる。vinext は next の API を自前で実装しているため、next だけが先に上がると追いつかずに壊れることがある（OpenNext の頃、next 16.4.0 で全アプリが起動時に落ちた。2026-10-12）。組み合わせの相性を 1 本の PR の CI（起動確認）で確かめる",
-      "matchPackageNames": [
-        "next",
-        "eslint-config-next",
-        "vinext",
-        "@vinext/cloudflare",
-        "@cloudflare/vite-plugin",
-        "cf"
-      ],
-      "groupName": "Next.js と vinext",
+      "description": "eslint-config-next と next は 1 本の PR にまとめる。アプリはもう next を使わないが、lint の eslint-config-next が next の中身（next/dist/compiled/babel/eslint-parser）を宣言なしに読むため、ルートの devDependencies に next を置いている（#231）。版がずれると lint が落ちる",
+      "matchPackageNames": ["next", "eslint-config-next"],
+      "groupName": "eslint-config-next と next",
       "groupSlug": "next-vinext"
-    },
-    {
-      "description": "上のグループの minor は自動マージしない（共通設定の minor 自動マージを打ち消す）。vinext の対応状況を見てから手でマージする。patch は脆弱性修正が多いので、他と同じく CI 通過後に自動マージする",
-      "matchPackageNames": [
-        "next",
-        "eslint-config-next",
-        "vinext",
-        "@vinext/cloudflare",
-        "@cloudflare/vite-plugin",
-        "cf"
-      ],
-      "matchUpdateTypes": ["minor"],
-      "automerge": false
     },
     {
       "description": "Terraform の patch（本体・provider）は、共通設定の terraform グループから分けて別の PR にし、CI 通過後に自動マージする。minor と同じ PR に入ると、minor を手で見るために patch まで止まる（#132）。patch で plan に差分が出ることはまず無い。minor は今までどおり手元で make plan してからマージする",

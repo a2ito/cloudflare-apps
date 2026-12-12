@@ -6,7 +6,7 @@ import * as schema from "@/db/schema";
 
 /**
  * テスト用に本物の D1 / R2（Miniflare 上の workerd）を立てる。
- * drizzle/ 配下のマイグレーション SQL をそのまま適用するので本番とスキーマがずれない。
+ * src/db/migrations/ 配下のマイグレーション SQL をそのまま適用するので本番とスキーマがずれない。
  */
 /** マイグレーションを途中まで適用した環境を作る（移行 SQL の検証用） */
 export async function createTestEnvUpTo(lastMigration: string) {
@@ -26,7 +26,7 @@ export async function createTestEnv(opts: { upTo?: string } = {}) {
 
   const d1 = await mf.getD1Database("DB");
   // miniflare の型は @cloudflare/workers-types を前提にしている。入れていないので、
-  // cloudflare.config.ts から生成した型（.cloudflare/types）の R2Bucket として扱う
+  // worker-env.d.ts の R2Bucket として扱う
   const bucket = (await mf.getR2Bucket("IMAGES_BUCKET")) as unknown as R2Bucket;
   await applyMigrations(d1, opts.upTo);
 
@@ -39,7 +39,7 @@ export async function createTestEnv(opts: { upTo?: string } = {}) {
     d1,
     /** 指定したマイグレーションを追加で適用する */
     async applyMigration(prefix: string) {
-      const dir = join(process.cwd(), "drizzle");
+      const dir = join(process.cwd(), "src", "db", "migrations");
       const file = readdirSync(dir).find(
         (f) => f.startsWith(prefix) && f.endsWith(".sql"),
       );
@@ -72,7 +72,7 @@ export async function createTestEnv(opts: { upTo?: string } = {}) {
 export type TestEnv = Awaited<ReturnType<typeof createTestEnv>>;
 
 async function applyMigrations(d1: D1Database, upTo?: string): Promise<void> {
-  const dir = join(process.cwd(), "drizzle");
+  const dir = join(process.cwd(), "src", "db", "migrations");
   let files = readdirSync(dir)
     .filter((f) => f.endsWith(".sql"))
     .sort();

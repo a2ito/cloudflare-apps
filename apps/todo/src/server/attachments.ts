@@ -71,15 +71,21 @@ export async function storeUploads(
     }
     await addAttachments(db, todoId, rows);
   } catch (error) {
-    await deleteObjects(rows.map((r) => r.r2Key)).catch((cleanup: unknown) =>
-      console.error("保存に失敗した添付の実体を消せませんでした", cleanup),
-    );
+    await deleteObjects(rows.map((r) => r.r2Key));
     throw error;
   }
 }
 
-/** R2 の実体を消す。行を消したあとに呼ぶ（実体が残っても見えないが、行だけ残ると壊れた添付が見える） */
+/**
+ * R2 の実体を消す。行を消したあとに呼ぶ（実体が残っても見えないが、行だけ残ると壊れた添付が見える）。
+ * 行はもう消えているので、ここで失敗しても操作は失敗にせず、残ったキーをログに出す
+ * （バケットは非公開なので漏れはしない。容量が気になったらログのキーで消す）。
+ */
 export async function deleteObjects(keys: readonly string[]): Promise<void> {
   if (keys.length === 0) return;
-  await (await getEnv()).ATTACHMENTS_BUCKET.delete([...keys]);
+  try {
+    await (await getEnv()).ATTACHMENTS_BUCKET.delete([...keys]);
+  } catch (error) {
+    console.error("添付の実体を R2 から消せませんでした", { keys, error });
+  }
 }

@@ -4,6 +4,7 @@ import {
   formatBytes,
   MAX_ATTACHMENT_BYTES,
   MAX_FILES_PER_UPLOAD,
+  MAX_UPLOAD_TOTAL_BYTES,
 } from "@/lib/attachment-limits";
 
 /**
@@ -28,14 +29,21 @@ export function FilePicker({
       ...files,
       ...selected.filter((f) => f.size <= MAX_ATTACHMENT_BYTES),
     ];
-    const kept = accepted.slice(0, MAX_FILES_PER_UPLOAD);
+    // 件数と合計サイズの両方に収まるところまで残す（サーバの checkUpload と同じ上限）
+    let total = 0;
+    const kept = accepted.slice(0, MAX_FILES_PER_UPLOAD).filter((f) => {
+      total += f.size;
+      return total <= MAX_UPLOAD_TOTAL_BYTES;
+    });
     const messages = [
       ...tooLarge.map(
         (f) =>
           `${f.name} は ${formatBytes(MAX_ATTACHMENT_BYTES)} を超えるので外しました`,
       ),
       ...(accepted.length > kept.length
-        ? [`一度に付けられるのは ${MAX_FILES_PER_UPLOAD} 件までです`]
+        ? [
+            `一度に付けられるのは ${MAX_FILES_PER_UPLOAD} 件・合計 ${formatBytes(MAX_UPLOAD_TOTAL_BYTES)} までです`,
+          ]
         : []),
     ];
     onReject(messages.length > 0 ? messages.join(" / ") : null);

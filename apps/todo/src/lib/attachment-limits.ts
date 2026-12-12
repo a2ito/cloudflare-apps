@@ -9,6 +9,12 @@ export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 /** 1 回の送信で付けられる数。Worker のメモリに全部載せてから R2 へ送るので抑える */
 export const MAX_FILES_PER_UPLOAD = 5;
 
+/**
+ * 1 回の送信の合計。multipart を読んだ分と arrayBuffer の分が同時にメモリに載るので、
+ * Worker のメモリ（128MB）に収まるよう 10MB × 5 件より小さく抑える
+ */
+export const MAX_UPLOAD_TOTAL_BYTES = 25 * 1024 * 1024;
+
 /** 1 件の todo に付けられる数 */
 export const MAX_ATTACHMENTS_PER_TODO = 20;
 

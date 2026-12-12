@@ -267,6 +267,35 @@ describe("追加（/todos/new）", () => {
     expect(await t.keys()).toEqual([]);
   });
 
+  it("添付の保存に失敗したら、作った todo と置いた実体を残さない", async () => {
+    // Miniflare の R2 は spy が効かないので、env のバインディングごと差し替える。1 件目は置けて、2 件目で落ちる
+    const env = t.env as unknown as { ATTACHMENTS_BUCKET: R2Bucket };
+    const real = env.ATTACHMENTS_BUCKET;
+    let calls = 0;
+    env.ATTACHMENTS_BUCKET = {
+      put: async (...args: Parameters<R2Bucket["put"]>) => {
+        if (++calls === 2) throw new Error("R2 down");
+        return real.put(...args);
+      },
+      delete: (keys: string | string[]) => real.delete(keys),
+    } as unknown as R2Bucket;
+    try {
+      await expect(
+        run(
+          newTodo.action,
+          fakeContext({
+            user: testUser,
+            form: multipart(form, [sampleFiles.png(), sampleFiles.pdf()]),
+          }),
+        ),
+      ).rejects.toThrow("R2 down");
+    } finally {
+      env.ATTACHMENTS_BUCKET = real;
+    }
+    expect(await getTodo(t.db, 1, 1)).toBeUndefined();
+    expect(await t.keys()).toEqual([]);
+  });
+
   it("入力の誤りは 422 で、保存しない", async () => {
     const response = await run(
       newTodo.action,

@@ -4,6 +4,7 @@ import {
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS_PER_TODO,
   MAX_FILES_PER_UPLOAD,
+  MAX_UPLOAD_TOTAL_BYTES,
 } from "@/lib/attachment-limits";
 
 /**
@@ -70,6 +71,8 @@ export function checkUpload(
     return `添付は一度に ${MAX_FILES_PER_UPLOAD} 件までです`;
   if (existingCount + files.length > MAX_ATTACHMENTS_PER_TODO)
     return `添付は 1 件の todo に ${MAX_ATTACHMENTS_PER_TODO} 件までです`;
+  if (files.reduce((sum, f) => sum + f.size, 0) > MAX_UPLOAD_TOTAL_BYTES)
+    return `一度に送れる添付は合計 ${formatBytes(MAX_UPLOAD_TOTAL_BYTES)} までです`;
   for (const file of files) {
     if (file.size > MAX_ATTACHMENT_BYTES)
       return `${file.name} は大きすぎます（${formatBytes(MAX_ATTACHMENT_BYTES)} まで）`;

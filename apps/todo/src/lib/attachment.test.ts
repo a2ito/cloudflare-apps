@@ -86,6 +86,18 @@ describe("checkUpload", () => {
       "添付は 1 件の todo に 20 件までです",
     );
   });
+  it("合計が 25MB を超えたら断る", () => {
+    expect(
+      checkUpload(
+        [
+          file(MAX_ATTACHMENT_BYTES),
+          file(MAX_ATTACHMENT_BYTES),
+          file(MAX_ATTACHMENT_BYTES),
+        ],
+        0,
+      ),
+    ).toBe("一度に送れる添付は合計 25.0MB までです");
+  });
   it("大きすぎるファイルは名前を出して断る", () => {
     expect(checkUpload([file(MAX_ATTACHMENT_BYTES + 1, "big.pdf")], 0)).toBe(
       "big.pdf は大きすぎます（10.0MB まで）",

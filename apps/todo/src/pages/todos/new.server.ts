@@ -1,7 +1,7 @@
 import { defineHandler, defineHead } from "void";
 import type { InferProps } from "void";
 import { getDb } from "@/db";
-import { createTodo, listGithubRefs } from "@/db/queries";
+import { createTodo, deleteTodo, listGithubRefs } from "@/db/queries";
 import { today } from "@/lib/date";
 import { parseTodoInput, readFiles, todoFormShape } from "@/lib/todo-input";
 import { prepareUploads, storeUploads } from "@/server/attachments";
@@ -39,7 +39,14 @@ export const action = defineHandler.withValidator({ body: todoFormShape })(
 
     const db = await getDb();
     const todo = await createTodo(db, user.id, parsed.data);
-    await storeUploads(db, todo.id, uploads.data);
+    try {
+      await storeUploads(db, todo.id, uploads.data);
+    } catch (error) {
+      // 添付だけ失敗して todo が残ると、エラーを見て送り直したときに同じ todo が 2 件になる。
+      // 置いた添付の実体は storeUploads が消している
+      await deleteTodo(db, user.id, todo.id);
+      throw error;
+    }
     return c.redirect(`/todos/${todo.id}`);
   },
 );

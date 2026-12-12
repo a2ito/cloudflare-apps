@@ -1,15 +1,25 @@
-"use client";
-
-import Link from "next/link";
-import { useCallback, useEffect, useState, useTransition } from "react";
-import { recordReviewAction } from "@/app/actions/practice";
-import type { PracticeSentence } from "@/db/queries";
+import { action, Link } from "@void/react";
+import { useCallback, useEffect, useState } from "react";
 import { useBooleanPreference } from "@/lib/preferences";
 import { speak, stopSpeaking } from "@/lib/speech";
 import { SpeakButton, useSpeechSupported } from "./speak-button";
 import { primaryButtonClass, secondaryButtonClass } from "./ui";
 
-type Question = Pick<PracticeSentence, "id" | "ja" | "en" | "note">;
+type Question = { id: number; ja: string; en: string; note: string | null };
+
+/** ○×を記録する。失敗したときは画面に出す文言、成功なら null を返す（投げない） */
+async function recordReview(
+  id: number,
+  correct: boolean,
+): Promise<string | null> {
+  try {
+    const reply = await action("/practice?review", { data: { id, correct } });
+    return reply.ok ? null : reply.error.message || "記録に失敗しました";
+  } catch {
+    // 通信失敗などで action() が throw したとき。未処理の rejection にしない
+    return "通信に失敗しました。もう一度お試しください";
+  }
+}
 
 /**
  * 瞬間英作文の練習。日本文を見て英文を口に出し、答えを見て自分で○×を付ける。
@@ -27,7 +37,6 @@ export function Practice({ questions }: { questions: Question[] }) {
     new Map(),
   );
   const [error, setError] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
   const speechSupported = useSpeechSupported();
   const [autoSpeak, setAutoSpeak] = useBooleanPreference(
     "flash-english:auto-speak",
@@ -47,12 +56,9 @@ export function Practice({ questions }: { questions: Question[] }) {
   const grade = useCallback(
     (correct: boolean) => {
       if (!current) return;
-      startTransition(async () => {
-        try {
-          await recordReviewAction(current.id, correct);
-        } catch (e) {
-          setError(e instanceof Error ? e.message : "記録に失敗しました");
-        }
+      // 記録の失敗（断られたとき・通信失敗）は画面に出す。出題は先へ進める
+      void recordReview(current.id, correct).then((message) => {
+        if (message) setError(message);
       });
       setFirstTry((m) =>
         m.has(current.id) ? m : new Map(m).set(current.id, correct),

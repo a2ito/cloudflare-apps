@@ -34,6 +34,8 @@ Cloudflare Workers で動く Next.js アプリ群のモノレポ。アプリは 
     （直下の `CLAUDE.md` は Next.js が生成するため `.gitignore` で無視している）
   - Void のアプリ: `vite.config.ts` と `void.config.ts`（Worker の設定）、`src/env.ts`（secret の宣言）。
     実 ID と公開ホスト名はコミットせず、本番ビルドで Build variables から読む（ルート README の「void.config.ts」）。
+    **`public/.assetsignore` に `.vite` を書かない**。Void は実行時に `/.vite/manifest.json` を静的アセットから読んで CSS と JS のタグを
+    HTML に入れるので、外すと全ページの CSS と JS が消える。ビルドも CI も通り、本番の見た目で初めて分かる（number-logic・wordle・kcalog で踏んだ）。
     **`void.config.ts` と `src/db/schema.ts` はアプリのフォルダの外を import しない**（`../../scripts/d1.mjs` など）。`void deploy` は
     スキーマのずれを確かめるときにアプリのフォルダだけを `.void/deploy-drift-check/` に写して読むので、そこで見つからずにデプロイが止まる。
     `cf:build` も CI も通るので、マージ後の Workers Builds で初めて分かる（kcalog で踏んだ）。共有したい値は書き写し、テストで揃える。

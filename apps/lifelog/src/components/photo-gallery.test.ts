@@ -29,7 +29,8 @@ describe("写真のビューア", () => {
     );
   });
 
-  it("写真の削除は確認してから行う", () => {
-    expect(source).toMatch(/<ConfirmForm\s+action=\{deletePhotoAction\}/);
+  it("写真の削除は確認してから、ページアクション（deletePhoto）で行う", () => {
+    expect(source).toMatch(/<ConfirmActionButton/);
+    expect(source).toContain('"/entries/[id]?deletePhoto"');
   });
 });

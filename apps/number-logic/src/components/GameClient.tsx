@@ -11,7 +11,7 @@ type Cell = {
 };
 
 type Board = Cell[][];
-type Difficulty = "easy" | "normal" | "hard";
+import type { Difficulty } from "@/pages/game.server";
 
 /* =====================
    Utils

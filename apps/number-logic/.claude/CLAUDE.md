@@ -47,7 +47,10 @@ npm run lint && npm run format && npm run typecheck && npm run build
 - ダークモードは `<html>` の `dark` クラスで切り替える（`src/hooks/useTheme.ts`、
   キーは `number-logic:theme`）。`dark:` の定義は `globals.css` の `@custom-variant` にある
 - デプロイは Void（`cf:deploy` = `void deploy`）。Worker の設定は `void.config.ts`。
-  workers.dev を使わないので atomic で出す（新しい版を 100% にしてから `/__void/ready` を確かめる。理由は `void.config.ts`）
+  workers.dev を使わないので、新しい版はカスタムドメイン経由で `/__void/ready` を確かめてから切り替わる。
+  `deploy.cloudflare.mode: "atomic"` は Durable Object か Workflow を持つ Worker 専用で、このアプリでは使えない
+- ページを持つ Void のアプリは、静的ファイルも含めて全リクエストが先に Worker を通る（Void の仕様）
+- 404 は Void の既定のページ（英語）。旧版の Next.js の 404 とは見た目が違う
 - `cf:build` は CI のビルドとスモークテスト用。Workers Builds では `void deploy` もビルドするので 2 回ビルドになる
 - Node は 24.22 以上が要る（Void の要件。`.node-version`）
 

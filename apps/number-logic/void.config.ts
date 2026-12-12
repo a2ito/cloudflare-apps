@@ -4,10 +4,12 @@ import { defineConfig } from "void/config";
  * Worker の設定（旧 cloudflare.config.ts）。公開ホスト名は以前から書いていたもの。
  *
  * workers.dev とプレビュー URL は使わない（公開 URL はカスタムドメインだけ。Terraform の
- * cloudflare_workers_script_subdomain も無効にしている）。Void の既定のデプロイは、新しい版を
- * 流量 0% で workers.dev のプレビュー URL に置いて /__void/ready を確かめてから切り替えるため、
- * その URL が無いと止まる。atomic にして、新しい版を 100% にしてからカスタムドメインで確かめる
- * （旧 vinext のデプロイも確かめずに切り替えていたので、それより悪くはならない）。
+ * cloudflare_workers_script_subdomain も無効にしている）。Void のデプロイは新しい版に流量を回す前に
+ * /__void/ready を確かめる。workers.dev が無いときは、routes の最初のカスタムドメイン経由で確かめる。
+ * 確かめられなければ前の版に戻すので、本番は壊れない。
+ *
+ * deploy.cloudflare.mode の "atomic" は使えない（Durable Object か Workflow を持つ Worker 専用で、
+ * それが無いとアップロードの前にエラーで止まる）。
  */
 const APP_HOSTNAME = "number-logic.a2ito.work";
 
@@ -47,7 +49,6 @@ export default defineConfig({
     compatibility_date: "2026-11-10",
     compatibility_flags: ["global_fetch_strictly_public"],
   },
-  deploy: { cloudflare: { mode: "atomic" } },
   cloudflare: {
     name: "number-logic",
     workers_dev: false,

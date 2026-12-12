@@ -1,9 +1,15 @@
 import { z } from "zod";
 import { isSafeExternalUrl } from "./url";
 
+/** 画面のフォームが出すメッセージ。error は alert、success は status として出す */
 export type ActionState = { error?: string; success?: string };
 
-export const initialActionState: ActionState = {};
+/**
+ * サーバーのアクションの結果。入力の誤りなどは error（画面は 422 のメッセージとして出す）、
+ * 画面を移すときは redirect、ほかは ok。成功のメッセージは画面側が持つ
+ */
+export type ActionOutcome =
+  { ok: true } | { error: string } | { redirect: string };
 
 /** FormData を Zod スキーマで検証し、失敗時は先頭のメッセージを返す */
 export function parseForm<T extends z.ZodTypeAny>(
@@ -12,7 +18,6 @@ export function parseForm<T extends z.ZodTypeAny>(
 ): { ok: true; data: z.infer<T> } | { ok: false; error: string } {
   const raw: Record<string, unknown> = {};
   for (const [key, value] of formData.entries()) {
-    if (key.startsWith("$ACTION")) continue;
     raw[key] = value;
   }
   const result = schema.safeParse(raw);

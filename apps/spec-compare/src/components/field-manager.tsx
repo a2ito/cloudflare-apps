@@ -1,21 +1,9 @@
-"use client";
-
-import { useActionState, useState } from "react";
-import {
-  createField,
-  deleteField,
-  moveField,
-  updateField,
-} from "@/app/actions/fields";
-import {
-  BETTER,
-  FIELD_KINDS,
-  type FieldKind,
-  type SpecField,
-} from "@/db/schema";
+import { useState } from "react";
 import { BETTER_LABELS, KIND_LABELS } from "@/lib/compare";
-import { initialActionState } from "@/lib/form";
+import { BETTER, FIELD_KINDS, type FieldKind } from "@/lib/field-kinds";
 import {
+  ActionButton,
+  ActionForm,
   ConfirmForm,
   DangerButton,
   Field,
@@ -23,6 +11,17 @@ import {
   inputClass,
   SubmitButton,
 } from "./ui";
+
+/** 項目の管理画面が受け取るスペック項目。画面に要る列だけ */
+export type ManagedField = {
+  id: number;
+  categoryId: number;
+  name: string;
+  unit: string | null;
+  kind: FieldKind;
+  better: "higher" | "lower" | "none";
+  quickFilter: boolean;
+};
 
 const smallButton =
   "inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-300 text-sm text-zinc-600 hover:bg-zinc-50 disabled:opacity-30 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800";
@@ -75,34 +74,37 @@ function FieldRow({
   isFirst,
   isLast,
 }: {
-  field: SpecField;
+  field: ManagedField;
   isFirst: boolean;
   isLast: boolean;
 }) {
-  const [state, formAction] = useActionState(updateField, initialActionState);
   return (
     <li className="space-y-2 rounded-md border border-zinc-200 p-3 dark:border-zinc-800">
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs text-zinc-500">{KIND_LABELS[field.kind]}</p>
         <div className="flex items-center gap-1">
           {(["up", "down"] as const).map((direction) => (
-            <form key={direction} action={moveField}>
+            <ActionForm
+              key={direction}
+              url="/categories/[id]/settings?moveField"
+              params={{ id: String(field.categoryId) }}
+            >
               <input type="hidden" name="id" value={field.id} />
               <input type="hidden" name="categoryId" value={field.categoryId} />
               <input type="hidden" name="direction" value={direction} />
-              <button
-                type="submit"
+              <ActionButton
                 disabled={direction === "up" ? isFirst : isLast}
                 className={smallButton}
                 aria-label={direction === "up" ? "左へ移動" : "右へ移動"}
                 title={direction === "up" ? "比較表で左へ" : "比較表で右へ"}
               >
                 {direction === "up" ? "↑" : "↓"}
-              </button>
-            </form>
+              </ActionButton>
+            </ActionForm>
           ))}
           <ConfirmForm
-            action={deleteField}
+            url="/categories/[id]/settings?deleteField"
+            params={{ id: String(field.categoryId) }}
             message={`「${field.name}」を削除しますか？\n入力済みの値も消えます。`}
           >
             <input type="hidden" name="id" value={field.id} />
@@ -111,7 +113,13 @@ function FieldRow({
           </ConfirmForm>
         </div>
       </div>
-      <form action={formAction} className="space-y-2">
+      <ActionForm
+        url="/categories/[id]/settings?updateField"
+        params={{ id: String(field.categoryId) }}
+        success="変更しました"
+        messages="manual"
+        className="space-y-2"
+      >
         <input type="hidden" name="id" value={field.id} />
         <input type="hidden" name="categoryId" value={field.categoryId} />
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_6rem_10rem_auto]">
@@ -142,22 +150,24 @@ function FieldRow({
           <SubmitButton pendingText="…">変更</SubmitButton>
         </div>
         <QuickFilterCheckbox defaultChecked={field.quickFilter} />
-        <FormMessage state={state} />
-      </form>
+        <FormMessage />
+      </ActionForm>
     </li>
   );
 }
 
 function AddFieldForm({ categoryId }: { categoryId: number }) {
-  const [state, formAction] = useActionState(createField, initialActionState);
   const [kind, setKind] = useState<FieldKind>("number");
   return (
-    <form
-      action={formAction}
+    <ActionForm
+      url="/categories/[id]/settings?createField"
+      params={{ id: String(categoryId) }}
+      success={(data) => `「${String(data.name)}」を追加しました`}
+      messages="manual"
       className="space-y-3 rounded-md border border-dashed border-zinc-300 p-3 dark:border-zinc-700"
     >
       <input type="hidden" name="categoryId" value={categoryId} />
-      <FormMessage state={state} />
+      <FormMessage />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="項目名">
           <input
@@ -201,7 +211,7 @@ function AddFieldForm({ categoryId }: { categoryId: number }) {
       </div>
       <QuickFilterCheckbox defaultChecked={false} />
       <SubmitButton pendingText="追加中…">項目を追加</SubmitButton>
-    </form>
+    </ActionForm>
   );
 }
 
@@ -210,7 +220,7 @@ export function FieldManager({
   fields,
 }: {
   categoryId: number;
-  fields: SpecField[];
+  fields: ManagedField[];
 }) {
   return (
     <div className="space-y-4">

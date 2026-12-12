@@ -77,14 +77,14 @@
   考え方は price-tracker の README の「画像の配信」と同じ
 - **列幅は端末ごと、並び順は DB に持つ**。列幅は画面の広さで合う値が変わるので localStorage に置き、
   どの端末でも同じでよい並び順は `spec_fields.position` に置く
-- **Service Worker は本番だけ登録する**。開発中は `/_next/static/` のファイル名が変わらず、古い JS が返って画面が更新されなくなるため
+- **Service Worker は本番だけ登録する**。開発中はビルド成果物（`/assets/`）のファイル名が変わらず、古い JS が返って画面が更新されなくなるため
 
 ## 技術構成
 
 | 領域           | 採用技術                                                                            |
 | -------------- | ----------------------------------------------------------------------------------- |
-| フレームワーク | Next.js 16 (App Router)                                                             |
-| 実行環境       | Cloudflare Workers ([vinext](https://vinext.dev))                                   |
+| フレームワーク | [Void](https://void.cloud)（Vite ベース。React のページ）                           |
+| 実行環境       | Cloudflare Workers                                                                  |
 | DB             | Cloudflare D1 + Drizzle ORM                                                         |
 | 画像           | Cloudflare R2（カスタムドメインで公開配信。バケットとドメインは terraform/ が持つ） |
 | 認証           | better-auth + Google OAuth + 許可メールリスト                                       |
@@ -103,13 +103,14 @@ npm ci
 
 # 以降はこのディレクトリで
 
-# 環境変数
-cp .dev.vars.example .dev.vars
-# AUTH_SECRET は openssl rand -base64 32 で生成
-# AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET は Google Cloud Console で発行
-# ALLOWED_EMAILS にログインを許可するメールアドレスをカンマ区切りで記入
+# 環境変数。Void は .env しか読まない（.dev.vars があると起動が止まる）。キーは src/env.ts
+#   AUTH_SECRET         openssl rand -base64 32 で生成
+#   AUTH_GOOGLE_ID      Google Cloud Console で発行
+#   AUTH_GOOGLE_SECRET  同上
+#   ALLOWED_EMAILS      ログインを許可するメールアドレス（カンマ区切り）
+$EDITOR .env
 
-# ローカル D1 にマイグレーションを適用
+# ローカル D1（.void/ の下）にマイグレーションを適用
 npm run db:migrate:local
 
 npm run dev
@@ -150,7 +151,7 @@ main への push を Cloudflare の [Workers Builds](https://developers.cloudfla
 | Build watch paths | `apps/spec-compare/*`、`package-lock.json`                      |
 | Build variables   | `D1_DATABASE_ID`, `APP_HOSTNAME`, `NEXT_PUBLIC_IMAGES_BASE_URL` |
 
-Worker の設定は `cloudflare.config.ts`。実 ID と公開ホスト名はリポジトリに含めず、`D1_DATABASE_ID` と
+Worker の設定は `void.config.ts`。実 ID と公開ホスト名はリポジトリに含めず、`D1_DATABASE_ID` と
 `APP_HOSTNAME` から読む。読むのは本番のビルド（`vite build` とデプロイ）のときだけで、手元の開発では
 シェルに入っていても使わない。未設定のまま `cf:build` / `cf:deploy` を流すと、最初に止まる
 （`../../scripts/check-cf-env.mjs`。`NEXT_PUBLIC_IMAGES_BASE_URL` も見る）。
@@ -161,8 +162,7 @@ Worker の設定は `cloudflare.config.ts`。実 ID と公開ホスト名はリ�
 セッションの表は無い）。使っていても延びず、ログインから 30 日で必ずログインし直しになる。
 
 Secret（`AUTH_SECRET` / `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` / `ALLOWED_EMAILS`）は
-Terraform が入れる。名前は `cloudflare.config.ts` の `env` にも `bindings.secret()` で
-宣言してある。宣言していない secret / 変数はデプロイで消える。
+Terraform が入れる。名前は `src/env.ts` に宣言してある。宣言していない secret / 変数はデプロイで消える。
 
 マイグレーションは `npm run cf:deploy` の中でデプロイより先に適用される。適用からデプロイ完了までの数分間は
 「新しいスキーマ + 古いコード」が同時に存在するため、カラムやテーブルを消す変更は

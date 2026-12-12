@@ -10,17 +10,18 @@
  * 推測できないことに依存している。バケットの一覧は公開されないため列挙もできない。
  * 商品名や価格は D1 にあり、今まで通り認証の内側にある。
  *
- * 基底 URL はクライアントコンポーネントからも呼ぶため NEXT_PUBLIC_ 付きで、
- * vite build 時に値が埋め込まれる。未設定なら /api/images へ落とす。
+ * 基底 URL はブラウザからも呼ぶため NEXT_PUBLIC_ 付きで、vite build 時に値が埋め込まれる
+ * （vite.config.ts の envPrefix。旧版と同じ名前の Build variable をそのまま読む）。未設定なら /api/images へ落とす。
  *
  * 手元では画像が Miniflare のローカル R2 に入り、カスタムドメインからは取れないため
  * この経路が要る。本番でも、基底 URL を渡し忘れたときは CPU 削減が効かないだけで
  * 画像は出る。以前はここで例外を投げていたが、全ページが動的レンダリングのため
- * ビルドは通ってしまい、本番のトップページが 500 になった。落とすより遅い方がよい。
+ * ビルドは通ってしまい、本番のトップページが 500 になった（vinext 時代）。落とすより遅い方がよい。
  */
 export function imageUrl(key: string): string {
-  const base = process.env.NEXT_PUBLIC_IMAGES_BASE_URL;
-  if (base) return `${base.replace(/\/+$/, "")}/${key}`;
+  const base: unknown = import.meta.env.NEXT_PUBLIC_IMAGES_BASE_URL;
+  if (typeof base === "string" && base !== "")
+    return `${base.replace(/\/+$/, "")}/${key}`;
   // 基底 URL が無ければ Worker 経由に落とす。CPU は減らないが画像は出る。
   return `/api/images/${key}`;
 }

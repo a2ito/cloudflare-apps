@@ -1,3 +1,6 @@
+/** ブランドカラー。favicon.svg の背景と揃える（manifest の theme_color とアドレスバーの色） */
+export const THEME_COLOR = "#4f46e5";
+
 export const THEMES = ["light", "dark", "system"] as const;
 export type Theme = (typeof THEMES)[number];
 export type ResolvedTheme = "light" | "dark";

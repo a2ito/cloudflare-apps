@@ -1,14 +1,13 @@
 # CLAUDE.md
 
-同じカテゴリの商品をスペックと価格で比べるアプリ「spec-compare」。Next.js 16 (App Router) を
+同じカテゴリの商品をスペックと価格で比べるアプリ「spec-compare」。[Void](https://void.cloud)（Vite ベース。React のページ）を
 Cloudflare Workers で動かし、DB は D1、画像は R2、認証は better-auth + Google OAuth。
-ビルドとデプロイは vinext。
 技術構成・セットアップ手順は `README.md` を読む。
 
 このファイルには、毎回思い出してほしい約束だけを書く。
 
-置き場所がリポジトリ直下ではなく `.claude/` なのは、直下の `CLAUDE.md` を
-Next.js が自動生成するため `.gitignore` で無視しているから。
+置き場所がアプリ直下ではなく `.claude/` なのは、直下の `CLAUDE.md` を
+旧構成の Next.js が自動生成していたため `.gitignore` で無視しているから。
 
 ## PR の出し方
 
@@ -24,10 +23,19 @@ Next.js が自動生成するため `.gitignore` で無視しているから。
 ## push する前に通すもの
 
 ```bash
+# 依存はリポジトリ直下で入れる（lockfile はルートに 1 つ）
 npm ci
 
-# typecheck は cloudflare.config.ts から Env の型（.cloudflare/types）を作ってから走る
-npm run lint && npm run typecheck && npm test
+# 以降はこのディレクトリで。typecheck は void prepare で型（.void/）を作ってから走る
+npm run lint && npm run format && npm run typecheck && npm test
+```
+
+ビルドとスモークテストは CI と同じ仮の環境変数で流す。
+
+```bash
+export D1_DATABASE_ID=00000000-0000-4000-8000-000000000000 APP_HOSTNAME=placeholder.example.com \
+  NEXT_PUBLIC_IMAGES_BASE_URL=https://images.example.com
+npm run cf:build && ../../scripts/smoke-test.sh
 ```
 
 ## コードの約束
@@ -40,8 +48,15 @@ npm run lint && npm run typecheck && npm test
   まとめて入れるときは行を分ける（`products.ts` の `SPEC_INSERT_CHUNK`）
 - **R2 の画像は DB を更新したあとに消す**。先に消すと、失敗したときに画像の無い商品が残る
 - **日付は文字列**（`2026-10-12`）。「今日」は `src/lib/date.ts` の `today()` で日本時間から決める
-- **`"use server"` のファイルからは非同期関数しか export できない**。クライアントと
-  共有する定数は `src/lib/` に置く
+- **ページアクションは `pageAction()` で包む**（`src/server/page-action.ts`）。ログインの再確認と、
+  JSON / multipart の読み分け、入力の誤り（422）・画面の移動（redirect）への変換をそこで持つ。
+  `src/server/actions/` の関数は `FormData` を受けて `ActionOutcome`（ok / error / redirect）を返すだけにする
+- **loader にユーザの識別子（userId・メール）を載せない**。画面に要る列だけを詰め替えて返す
+  （`src/pages.test.ts` が見ている）。`Map` は JSON に載らないので組の配列で渡す
+- **`/api/` 配下は未ログインなら 401**（ログイン画面への 302 にしない）。ログインのガードの例外は
+  `GET /api/auth/callback/google` と、ログイン前に要る静的ファイルだけ（`src/server/guard.ts`）
+- **フォームの送信ボタンは `useHydrated()` が true になるまで無効にする**
+  （JS が載る前に押すと、ページごと再読み込みされて入力が消えるため）
 
 - コメントには「なぜそうなっているか」を書く。コードを読めば分かることは書かない
 
@@ -49,9 +64,9 @@ npm run lint && npm run typecheck && npm test
 
 - Vitest。拾うのは `src/**/*.test.ts` のみ
 - D1 / R2 は Miniflare で本物を起動して検証する（`src/test/d1.ts`）。マイグレーションは
-  `drizzle/` の SQL をそのまま適用する
+  `src/db/migrations/` の SQL をそのまま適用する
 
 ## スキーマ変更
 
-- `npm run db:generate` で生成する。`drizzle/` の SQL とスナップショットは手で書かない
+- `npm run db:generate` で生成する。`src/db/migrations/` の SQL とスナップショットは手で書かない
 - **消す変更は 2 回に分ける**（expand / contract）

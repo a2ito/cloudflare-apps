@@ -111,7 +111,9 @@ npm run cf:build && ../../scripts/smoke-test.sh
 - `cf:build` は CI のビルドとスモークテスト用。Workers Builds では `void deploy` も中でビルドするので 2 回ビルドになる
 - Node は 24.22 以上が要る（Void の要件。`.node-version`）
 - lint は `eslint-config-next` のまま（typescript-eslint を直接入れると TypeScript 7 と peer が合わない）
-- `public/.assetsignore` で Vite の目録（`.vite/`）を配らない。`robots.txt` は静的ファイル
+- **`public/.assetsignore` に `.vite` を書かない**。Void は実行時に静的アセットから `/.vite/manifest.json` を読み、ページの CSS と JS のタグを HTML に入れる。
+  外すと全ページの CSS と JS が消える（見た目が崩れ、操作もできない）。number-logic・wordle・kcalog が一度この状態で本番に出た。`src/server/assets.test.ts` が見張る
+- `robots.txt` は静的ファイル
 
 ## テスト
 

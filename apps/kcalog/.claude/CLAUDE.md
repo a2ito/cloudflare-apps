@@ -57,6 +57,9 @@ npm run cf:build && ../../scripts/smoke-test.sh
 - 画面は `src/pages/<パス>.server.ts`（`loader` とアクション。DB 取得・`await` はここ）と
   `src/pages/<パス>.tsx`（同期の描画だけ）に分ける。`.tsx` の props の型は `InferProps<typeof loader>` を
   `.server.ts` から `import type` で受ける
+- **`useForm` のフォームは、ハイドレーションが済むまで送信ボタンを無効にする**。JS で受ける作りのため、
+  ハイドレーション前に送ると標準の GET 送信になり、入力が消える。`src/lib/use-hydrated.ts` の `useHydrated()` を使い、
+  `disabled={!hydrated || form.pending}` にする（`src/components/meal-form.tsx`）。新しいフォームにも写す
 - `.tsx` から `.server.ts` の値を import しない（型の `import type` はよい）。サーバのコードがブラウザ用のバンドルに混ざる
 - `.tsx` から辿れるモジュールに `@/lib/cloudflare`（`cloudflare:workers`）、`@/server/*`、`@/db` を入れない。
   ブラウザ用のバンドル（`/assets/`）はログイン無しで取れるので、秘密や内部の定数が漏れる。

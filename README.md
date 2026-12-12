@@ -1,8 +1,8 @@
 # cloudflare-apps
 
-Cloudflare Workers で動く Next.js アプリをまとめたモノレポ。ビルドは [vinext](https://vinext.dev)（Vite で Next.js の API を実装したもの）で行う。
-
-[Void](https://void.cloud)（Vite ベースのフレームワーク）への移行を進めている。移行済みのアプリは `void.config.ts` を持つ（いまは number-logic と kcalog）。
+Cloudflare Workers で動く Web アプリをまとめたモノレポ。[Void](https://void.cloud)（Vite ベースのフレームワーク）への移行を進めていて、
+移行済みのアプリ（いまは number-logic と kcalog）は `void.config.ts` を持つ。
+まだのアプリは Next.js で書かれていて、[vinext](https://vinext.dev)（Vite で Next.js の API を実装したもの）でビルドする（`cloudflare.config.ts`）。
 
 アプリごとにリポジトリを分けていたが、スタックが同一なのに依存の更新も CI の
 設定も人数ぶんではなくリポジトリぶん必要になっていた。1 つにまとめて、

@@ -43,7 +43,7 @@ Cloudflare Workers で動く Next.js アプリ群のモノレポ。アプリは 
     Void の `cf:deploy` は `cf:check-env && void deploy --platform cloudflare`。`void deploy` が D1 のマイグレーションも当てるので、
     **Void では `cf:deploy` に `db:migrate:remote` を入れない**。vinext で D1 を使うなら `cf:deploy` に含める
   - Void のページ・認証・D1 の書き方は `apps/kcalog/.claude/CLAUDE.md` の「Void のアプリを書くとき」
-  - `.gitignore` は `.env*`、`.void/`、`.void-wrangler.jsonc`、`.cloudflare/`。`void.lock.json` に実 ID を入れたままコミットしない
+  - `.gitignore` は `.env*`、`.void/`、`.void-wrangler.jsonc`、`.cloudflare/`。`void.lock.json` は無視しない（docs はコミットする前提）が、実 ID を入れたままコミットしない
 - ルート README のアプリ一覧に行を足す
 
 ### Terraform に足すもの
@@ -68,9 +68,14 @@ Worker の Secret と Workers Builds の設定は `terraform/` で管理する�
 
 ### 最初のデプロイ
 
-- Terraform が作った Worker は、最初の Workers Builds のデプロイが止まる（仮のスクリプトとの衝突）。
-  最新の `main` で一度だけ手元から `npx cf deploy --prebuilt --force` で上書きし、手動ビルドで Workers Builds が
-  通ることを確かめる（`terraform/README.md` の「最初のデプロイ」）。本番へのデプロイなので、人の了承を取ってから行う
+- **既存の vinext の Worker を Void に移すとき**は特別な手順は要らない（Build variables もそのまま）。
+  number-logic（#206）は `void.lock.json` 無しで Workers Builds から既存の Worker に載り、本番で動いた
+- **Terraform で新しく作った Worker**（仮のスクリプトが入っている）の最初のデプロイは、Void ではまだ試していない。
+  vinext では仮のスクリプトとの衝突で止まった。Void で止まったら、人が手元から一度だけ `npm run cf:deploy` を流す
+  （`terraform/README.md` の「最初のデプロイ」。本番へのデプロイなので、人の了承を取ってから行う）。
+  vinext のアプリは `npx cf deploy --prebuilt --force` で上書きする
+- `void.lock.json` は Void が資源 ID を記録するファイルで、docs ではコミットする前提のため `.gitignore` に入れていない。
+  この構成では ID を Build variables で渡すので何も記録されない見込みだが、増えたら実 ID が無いことを確かめてからコミットする
 
 ### 最初のデプロイの後
 

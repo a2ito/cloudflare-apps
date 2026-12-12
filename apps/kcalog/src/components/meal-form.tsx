@@ -1,9 +1,12 @@
 import { useForm } from "@void/react";
 import { useRef } from "react";
 import { MAX_KCAL } from "@/lib/limits";
+import { useHydrated } from "@/lib/use-hydrated";
 
 export function MealForm({ eatenOn }: { eatenOn: string }) {
   const foodRef = useRef<HTMLInputElement>(null);
+  // ハイドレーション前に送ると標準の GET 送信になり入力が消えるので、それまでは送れなくする
+  const hydrated = useHydrated();
   const form = useForm(
     "/?add",
     { eatenOn, foodName: "", kcal: "" },
@@ -46,7 +49,7 @@ export function MealForm({ eatenOn }: { eatenOn: string }) {
         />
         <button
           type="submit"
-          disabled={form.pending}
+          disabled={!hydrated || form.pending}
           className="rounded-md bg-orange-500 px-4 py-2 font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
         >
           記録

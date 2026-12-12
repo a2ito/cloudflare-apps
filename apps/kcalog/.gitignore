@@ -1,43 +1,24 @@
-# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-
 # dependencies
 /node_modules
-/.pnp
-.pnp.*
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/versions
 
 # testing
 /coverage
 
-
 # production
-/build
+/dist/
 
 # misc
 .DS_Store
 *.pem
+*.tsbuildinfo
 
 # debug
 npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.pnpm-debug.log*
 
 # env files（Void は .env しか読まない。雛形は置けないので、キーは src/env.ts を見る）
 .env*
 
-# vercel
-.vercel
-
-# typescript
-*.tsbuildinfo
-
 # Void（ビルド出力、生成した型、ローカルの状態。.void-wrangler.jsonc はアカウント ID を含む）
-/dist/
 .cloudflare/
 .void/
 .void-wrangler.jsonc
@@ -47,11 +28,8 @@ yarn-error.log*
 .vinext/
 wrangler.jsonc
 cloudflare-env.d.ts
-
-# wrangler files
 .wrangler
 .dev.vars*
-
 
 # 旧 Next.js が自動生成していた AI エージェント向けルール（手で書いた約束は .claude/CLAUDE.md に置く）
 AGENTS.md

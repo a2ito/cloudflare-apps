@@ -1,11 +1,9 @@
-import { NextResponse } from "next/server";
-
-// サーバサイド専用 WORDS
+// サーバサイド専用 WORDS。クライアントから import すると全単語がブラウザ用のバンドルに載る
 
 // 日替わりワード（固定ワードリスト）
 // 日替わりワード用・5文字英単語リスト（拡張版）
 // ※ すべて小文字・5文字
-const WORDS = [
+export const WORDS = [
   "about",
   "above",
   "abuse",
@@ -482,14 +480,17 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-export async function GET() {
-  const today = new Date();
+/**
+ * その日の答え。日付は UTC で決める（クライアントの保存キー wordle-<toISOString の日付> と揃えるため）。
+ * 手元の開発機のタイムゾーンで答えが変わらないよう、getUTC* で読む。
+ */
+export function dailyWord(today: Date): string {
   const seed =
-    today.getFullYear() * 10000 +
-    (today.getMonth() + 1) * 100 +
-    today.getDate();
+    today.getUTCFullYear() * 10000 +
+    (today.getUTCMonth() + 1) * 100 +
+    today.getUTCDate();
   const rand = seededRandom(seed);
   const index = Math.floor(rand() * WORDS.length);
 
-  return NextResponse.json({ word: WORDS[index] });
+  return WORDS[index];
 }

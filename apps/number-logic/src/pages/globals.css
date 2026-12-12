@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@source "./src/app/**/*.{ts,tsx}";
+@source "../**/*.{ts,tsx}";
 
 /* dark: を class ベースに切り替える */
 @custom-variant dark (&:where(.dark, .dark *));

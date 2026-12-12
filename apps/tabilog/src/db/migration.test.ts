@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
  * 手前までを適用した DB にデータを入れてから当てて確かめる。
  */
 function statementsOf(prefix: string): string[] {
-  const dir = join(process.cwd(), "drizzle");
+  const dir = join(process.cwd(), "src", "db", "migrations");
   const file = readFileSync(join(dir, `${prefix}.sql`), "utf8");
   return file
     .split("--> statement-breakpoint")

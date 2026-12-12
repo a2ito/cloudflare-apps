@@ -1,17 +1,20 @@
-"use client";
-
-import { useLinkStatus } from "next/link";
 import { Spinner } from "./spinner";
 
 /**
  * <Link> の子に置くと、遷移待ちの間だけぐるぐるが見える。
+ * pending は Link の子の関数が受け取る状態（`{({ pending }) => ...}`）。
  *
  * 場所は常に確保して、出たり消えたりで文字がずれないようにする
- * （Next.js のドキュメントが注意している「インライン表示はレイアウトのズレを起こしやすい」への対応）。
+ * （インライン表示はレイアウトのズレを起こしやすい）。
  * 先読みが済んでいる遷移では pending にならないので、何も出ない。
  */
-export function LinkPending({ className = "" }: { className?: string }) {
-  const { pending } = useLinkStatus();
+export function LinkPending({
+  pending,
+  className = "",
+}: {
+  pending: boolean;
+  className?: string;
+}) {
   return (
     <span
       aria-hidden="true"

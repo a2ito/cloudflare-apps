@@ -1,15 +1,18 @@
 import { asc, desc, eq, inArray } from "drizzle-orm";
-import { getDb, schema } from "@/lib/db";
+import type { Db } from "@/db";
+import * as schema from "@/db/schema";
 import { convertToBase } from "@/lib/exchange";
+import type { GroupView } from "@/lib/group-view";
 import {
   calculateSettlement,
   type SettlementParticipant,
 } from "@/lib/settlement";
 
 // グループ 1 件ぶんの行と精算結果をまとめて読む。公開ページと管理画面で同じ計算を使うため
-export async function loadGroupData(groupId: string) {
-  const db = getDb();
-
+export async function loadGroupData(
+  db: Db,
+  groupId: string,
+): Promise<GroupView | null> {
   const group = await db.query.groups.findFirst({
     where: eq(schema.groups.id, groupId),
   });
@@ -75,12 +78,29 @@ export async function loadGroupData(groupId: string) {
   );
 
   return {
-    group,
-    members,
-    expenses,
-    participantsByExpense,
-    rates,
-    baseAmountById,
+    group: {
+      id: group.id,
+      name: group.name,
+      currency: group.currency,
+      createdAt: group.createdAt,
+    },
+    members: members.map((m) => ({ id: m.id, name: m.name })),
+    expenses: expenses.map((e) => ({
+      id: e.id,
+      payerId: e.payerId,
+      amount: e.amount,
+      currency: e.currency,
+      description: e.description,
+      createdAt: e.createdAt,
+      baseAmount: baseAmountById.get(e.id) ?? null,
+      participants: participantsByExpense.get(e.id) ?? [],
+    })),
+    rates: rates.map((r) => ({
+      currency: r.currency,
+      rate: r.rate,
+      rateSource: r.rateSource,
+      rateDate: r.rateDate,
+    })),
     settlement,
   };
 }

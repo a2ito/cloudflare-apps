@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import manifest from "../app/manifest";
+import { manifest } from "./manifest";
 import { adminManifest } from "./admin-manifest";
 
 const m = adminManifest();
@@ -31,8 +31,8 @@ describe("adminManifest", () => {
   });
 
   it("iOS 用の管理画面のアイコンがある", () => {
-    expect(
-      existsSync(join(process.cwd(), "src/app/admin/apple-icon.png")),
-    ).toBe(true);
+    expect(existsSync(join(process.cwd(), "public/admin/apple-icon.png"))).toBe(
+      true,
+    );
   });
 });

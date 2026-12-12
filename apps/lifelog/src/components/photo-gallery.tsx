@@ -1,8 +1,6 @@
-"use client";
-
+import { action } from "@void/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { deletePhotoAction } from "@/app/actions/entries";
-import { ConfirmForm, DangerButton } from "./ui";
+import { ConfirmActionButton } from "./confirm-action-button";
 
 /** 表示に必要なものだけ。URL とダウンロード名はサーバ側で作って渡す */
 export type GalleryPhoto = { id: number; src: string; downloadName: string };
@@ -16,7 +14,13 @@ const viewerButtonClass =
  * ビューアは <dialog> の showModal で開く。Escape で閉じることと、
  * 背面へフォーカスが抜けないことをブラウザに任せられるため。
  */
-export function PhotoGallery({ photos }: { photos: GalleryPhoto[] }) {
+export function PhotoGallery({
+  entryId,
+  photos,
+}: {
+  entryId: number;
+  photos: GalleryPhoto[];
+}) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -63,13 +67,17 @@ export function PhotoGallery({ photos }: { photos: GalleryPhoto[] }) {
               />
             </button>
             <div className="flex flex-wrap items-center gap-2">
-              <ConfirmForm
-                action={deletePhotoAction}
+              <ConfirmActionButton
+                run={() =>
+                  action("/entries/[id]?deletePhoto", {
+                    params: { id: String(entryId) },
+                    data: { id: photo.id },
+                  })
+                }
                 message="この写真を削除しますか？"
               >
-                <input type="hidden" name="id" value={photo.id} />
-                <DangerButton>写真を削除</DangerButton>
-              </ConfirmForm>
+                写真を削除
+              </ConfirmActionButton>
             </div>
           </div>
         ))}

@@ -34,15 +34,15 @@
 
 ## 技術構成
 
-| 領域           | 採用技術                                                 |
-| -------------- | -------------------------------------------------------- |
-| フレームワーク | Next.js 16 (App Router / Server Actions)                 |
-| 実行環境       | Cloudflare Workers ([vinext](https://vinext.dev))        |
-| DB             | Cloudflare D1 + Drizzle ORM                              |
-| 写真           | Cloudflare R2                                            |
-| 認証           | better-auth + Google OAuth + 許可メールリスト            |
-| UI             | Tailwind CSS v4                                          |
-| テスト         | Vitest + Miniflare（本物の D1 / R2 を起動して検証）      |
+| 領域           | 採用技術                                                  |
+| -------------- | --------------------------------------------------------- |
+| フレームワーク | [Void](https://void.cloud)（Vite ベース。React のページ） |
+| 実行環境       | Cloudflare Workers                                        |
+| DB             | Cloudflare D1 + Drizzle ORM                               |
+| 写真           | Cloudflare R2                                             |
+| 認証           | better-auth + Google OAuth + 許可メールリスト             |
+| UI             | Tailwind CSS v4                                           |
+| テスト         | Vitest + Miniflare（本物の D1 / R2 を起動して検証）       |
 
 ## セットアップ
 
@@ -56,11 +56,11 @@ npm ci
 
 # 以降はこのディレクトリで
 
-# 環境変数
-cp .dev.vars.example .dev.vars
+# 環境変数（Void は .env だけを読む。.dev.vars があると止まる。キーは src/env.ts を見る）
 # AUTH_SECRET は openssl rand -base64 32 で生成
 # AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET は Google Cloud Console で発行
 # ALLOWED_EMAILS にログインを許可するメールアドレスをカンマ区切りで記入
+$EDITOR .env
 
 # ローカル D1 にマイグレーションを適用
 npm run db:migrate:local
@@ -77,15 +77,16 @@ Google OAuth の承認済みリダイレクト URI には以下を登録する�
 
 ## よく使うコマンド
 
-| コマンド                               | 用途                                        |
-| -------------------------------------- | ------------------------------------------- |
-| `npm run dev`                          | 開発サーバ                                  |
-| `npm test`                             | テスト（Miniflare で D1 / R2 を起動）       |
-| `npm run lint` / `npm run typecheck`   | 静的チェック                                |
-| `npm run db:generate`                  | スキーマ変更からマイグレーション SQL を生成 |
-| `npm run db:migrate:local` / `:remote` | マイグレーション適用                        |
-| `npm run build` / `npm start`          | ビルドして Workers ランタイムでローカル確認 |
-| `npm run cf:deploy`                    | Cloudflare へデプロイ                       |
+| コマンド                               | 用途                                                              |
+| -------------------------------------- | ----------------------------------------------------------------- |
+| `npm run dev`                          | 開発サーバ                                                        |
+| `npm test`                             | テスト（Miniflare で D1 / R2 を起動）                             |
+| `npm run lint` / `npm run typecheck`   | 静的チェック（typecheck は `void prepare` で型を作ってから走る）  |
+| `npm run db:generate`                  | スキーマ変更からマイグレーション SQL を生成（`void db generate`） |
+| `npm run db:migrate:local` / `:remote` | マイグレーション適用（本番は `cf:deploy` が当てる）               |
+| `npm run format`                       | prettier の確認                                                   |
+| `npm run build` / `npm start`          | ビルドして Workers ランタイムでローカル確認                       |
+| `npm run cf:deploy`                    | Cloudflare へデプロイ                                             |
 
 ## デプロイ
 
@@ -102,11 +103,12 @@ main への push を Cloudflare の [Workers Builds](https://developers.cloudfla
 | Build watch paths | `apps/lifelog/*`、`package-lock.json` |
 | Build variables   | `D1_DATABASE_ID`, `APP_HOSTNAME`      |
 
-Worker の設定は `cloudflare.config.ts`。実 ID と公開ホスト名はリポジトリに含めず、これらの変数から読む。
-読むのは本番のビルド（`vite build` とデプロイ）のときだけで、手元の開発ではシェルに入っていても使わない。
+Worker の設定は `void.config.ts`。実 ID と公開ホスト名はリポジトリに含めず、これらの変数から読む。
+読むのは本番のビルドとデプロイ（`vite build` / `void deploy`）と `void db ... --remote` のときだけで、手元の開発ではシェルに入っていても使わない。
 未設定のまま `cf:build` / `cf:deploy` を流すと、最初に止まる（`../../scripts/check-cf-env.mjs`）。
+`void.config.ts` と `src/db/schema.ts` はアプリのフォルダの外を import しない（`void deploy` がアプリのフォルダだけを写して読むため。`src/server/void-config.test.ts` が見張る）。
 
-マイグレーションは `npm run cf:deploy` の中でデプロイより先に適用される。適用からデプロイ完了までの数分間は
+マイグレーション（`src/db/migrations/`）は `void deploy` がデプロイの中で当てる。適用からデプロイ完了までの数分間は
 「新しいスキーマ + 古いコード」が同時に存在するため、カラムやテーブルを消す変更は
 2 回に分けて出す（expand / contract）。
 
@@ -124,5 +126,5 @@ npx cf r2 buckets create --name lifelog-photos --location-hint apac
 セッションの表は無い）。使っていても延びず、ログインから 30 日で必ずログインし直しになる。
 
 Secret（`AUTH_SECRET` / `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` / `ALLOWED_EMAILS`）は
-Terraform が入れる（ルートの `terraform/`）。名前は `cloudflare.config.ts` の `env` にも
-`bindings.secret()` で宣言してある。宣言していない secret / 変数はデプロイで消える。
+Terraform が入れる（ルートの `terraform/`）。名前は `src/env.ts` で宣言してある（デプロイ時に Worker に入っているかを Void が確かめる）。
+R2 は `void.config.ts` の `cloudflare.r2_buckets`（binding 名 `PHOTOS_BUCKET`、バケット `lifelog-photos`）。

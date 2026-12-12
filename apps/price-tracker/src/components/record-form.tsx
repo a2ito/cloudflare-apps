@@ -1,17 +1,14 @@
-"use client";
-
-import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { action } from "@void/react";
+import { useState } from "react";
 import type { PriceRecord, Unit, Variant } from "@/db/schema";
-import { initialActionState, type ActionState } from "@/lib/form";
 import { imageUrl } from "@/lib/image-url";
 import { formatAmount, formatPackage, formatYen, todayIso } from "@/lib/price";
 import { RECORD_PHOTO } from "@/lib/image-shrink";
+import type { SendAction } from "@/lib/use-action";
 import { ImageInput } from "./image-input";
-import { Field, FormMessage, inputClass, LinkButton, SubmitButton } from "./ui";
+import { ActionForm, Field, inputClass, LinkButton, SubmitButton } from "./ui";
 
 type Props = {
-  action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   productId: number;
   variantId: number;
   unit: Unit;
@@ -28,7 +25,6 @@ type Props = {
 };
 
 export function RecordForm({
-  action,
   productId,
   variantId,
   unit,
@@ -37,37 +33,51 @@ export function RecordForm({
   record,
   previous,
 }: Props) {
-  const [state, formAction] = useActionState(action, initialActionState);
-  const router = useRouter();
-  const formRef = useRef<HTMLFormElement>(null);
   // 記録するたびに画像入力を初期状態へ戻すための鍵
   const [imageResetKey, setImageResetKey] = useState(0);
   const isEdit = record !== undefined;
   // 価格・日付・メモ・写真はその時々で変わるので引き継がない
   const initial = record ?? previous;
+  const params = { id: String(productId) };
 
-  // 新規登録が成功したら入力欄を空にして、続けて別の店を記録できるようにする
-  useEffect(() => {
-    if (isEdit || previous || !state.success || !formRef.current) return;
-    for (const name of ["price", "amount", "url", "memo"]) {
-      const el = formRef.current.elements.namedItem(name);
-      if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)
-        el.value = "";
-    }
-    setImageResetKey((n) => n + 1);
-  }, [state, isEdit, previous]);
-
-  // 同じ店の価格を更新したら、履歴と並べて確かめられるよう商品ページへ戻る
-  useEffect(() => {
-    if (previous && state.success) router.push(`/products/${productId}`);
-  }, [state, previous, productId, router]);
+  // 編集と価格の更新は専用のページのアクションへ送り、成功すると商品ページへ戻る。
+  // 新規の記録は商品ページのアクションへ送り、そのページに留まる
+  const send: SendAction = (data) => {
+    if (record)
+      return action("/products/[id]/records/[recordId]/edit", {
+        params: { ...params, recordId: String(record.id) },
+        data,
+      });
+    if (previous)
+      return action("/products/[id]/records/[recordId]/renew", {
+        params: { ...params, recordId: String(previous.id) },
+        data,
+      });
+    return action("/products/[id]?createRecord", { params, data });
+  };
 
   return (
-    <form ref={formRef} action={formAction} className="space-y-4">
+    <ActionForm
+      send={send}
+      successMessage={isEdit || previous ? undefined : "価格を記録しました"}
+      // 新規登録が成功したら入力欄を空にして、続けて別の店を記録できるようにする
+      onSuccess={(form) => {
+        if (isEdit || previous) return;
+        for (const name of ["price", "amount", "url", "memo"]) {
+          const el = form.elements.namedItem(name);
+          if (
+            el instanceof HTMLInputElement ||
+            el instanceof HTMLTextAreaElement
+          )
+            el.value = "";
+        }
+        setImageResetKey((n) => n + 1);
+      }}
+      className="space-y-4"
+    >
       <input type="hidden" name="productId" value={productId} />
       <input type="hidden" name="variantId" value={variantId} />
       {record && <input type="hidden" name="id" value={record.id} />}
-      <FormMessage state={state} />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="店舗">
@@ -188,6 +198,6 @@ export function RecordForm({
           <LinkButton href={`/products/${productId}`}>キャンセル</LinkButton>
         )}
       </div>
-    </form>
+    </ActionForm>
   );
 }

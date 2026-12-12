@@ -6,7 +6,7 @@ import * as schema from "@/db/schema";
 
 /**
  * テスト用に本物の D1（Miniflare 上の workerd）を立てる。
- * drizzle/ 配下のマイグレーション SQL をそのまま適用するので本番とスキーマがずれない。
+ * src/db/migrations/ 配下のマイグレーション SQL をそのまま適用するので本番とスキーマがずれない。
  */
 export async function createTestEnv() {
   // Miniflare 5 は wrangler 設定風の新スキーマになったため、簡潔な v4 形式から変換して渡す
@@ -43,7 +43,7 @@ export async function createTestEnv() {
 export type TestEnv = Awaited<ReturnType<typeof createTestEnv>>;
 
 async function applyMigrations(d1: D1Database): Promise<void> {
-  const dir = join(process.cwd(), "drizzle");
+  const dir = join(process.cwd(), "src", "db", "migrations");
   const files = readdirSync(dir)
     .filter((f) => f.endsWith(".sql"))
     .sort();
@@ -55,16 +55,4 @@ async function applyMigrations(d1: D1Database): Promise<void> {
       .filter((s) => s !== "");
     await d1.batch(statements.map((s) => d1.prepare(s)));
   }
-}
-
-/** FormData を手早く組み立てる */
-export function formData(
-  fields: Record<string, string | number | undefined>,
-): FormData {
-  const fd = new FormData();
-  for (const [k, v] of Object.entries(fields)) {
-    if (v === undefined) continue;
-    fd.append(k, String(v));
-  }
-  return fd;
 }

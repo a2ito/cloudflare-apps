@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import { extractImageFiles, namePastedImage } from "@/lib/clipboard";
 import { MAX_PHOTOS_PER_ENTRY } from "@/lib/photo-limits";
@@ -9,14 +7,15 @@ import { inputClass, Spinner } from "./ui";
 type Picked = { file: File; url: string };
 
 /**
- * 複数枚の写真を縮小してから送信する input。
+ * 複数枚の写真を縮小してから選ぶ input。選んだ写真は onChange で親（フォームの状態）へ渡す。
  * ファイル選択のほか、画面のどこでも画像を貼り付けて追加できる。
  */
 export function PhotoInput({
-  name,
+  onChange,
   existing = 0,
 }: {
-  name: string;
+  /** 選んでいる写真（縮小済み）の一覧。増減のたびに呼ぶ */
+  onChange: (files: File[]) => void;
   existing?: number;
 }) {
   // すでに付いている写真と合わせて上限に収める
@@ -25,20 +24,19 @@ export function PhotoInput({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
-  // 画面を離れるときに解放するため、最新の一覧を ref にも控えておく
+  // 非同期の取り込みや画面を離れるときに最新の一覧を読むため、ref にも控えておく
   const pickedRef = useRef<Picked[]>([]);
 
-  // input.files はコードから直接代入できないため DataTransfer を経由して同期する
-  useEffect(() => {
-    pickedRef.current = picked;
-    const input = inputRef.current;
-    if (!input) return;
-    const dt = new DataTransfer();
-    for (const p of picked) dt.items.add(p.file);
-    input.files = dt.files;
-  }, [picked]);
+  /** 選んでいる一覧を差し替え、親にも知らせる */
+  const commit = useCallback(
+    (next: Picked[]) => {
+      pickedRef.current = next;
+      setPicked(next);
+      onChange(next.map((p) => p.file));
+    },
+    [onChange],
+  );
 
   // プレビュー用に作った URL を解放する（個別の削除時は remove の中で解放する）
   useEffect(() => {
@@ -61,24 +59,24 @@ export function PhotoInput({
         if (shrunk.errors.length > 0) setError(shrunk.errors.join(" / "));
         if (shrunk.files.length === 0) return;
 
-        setPicked((current) => {
-          const room = maxFiles - current.length;
-          if (room <= 0) {
-            setError(`写真は ${maxFiles} 枚までです`);
-            return current;
-          }
-          if (shrunk.files.length > room)
-            setError(
-              `写真は ${maxFiles} 枚までなので、${room} 枚だけ追加しました`,
-            );
-          const added = shrunk.files
-            .slice(0, room)
-            .map((file) => ({ file, url: URL.createObjectURL(file) }));
-          if (source === "paste" && shrunk.errors.length === 0) {
-            setNotice(`貼り付けた画像を ${added.length} 枚追加しました`);
-          }
-          return [...current, ...added];
-        });
+        // 縮小に時間がかかる間に別の追加が済んでいることがあるので、最新の一覧に足す
+        const current = pickedRef.current;
+        const room = maxFiles - current.length;
+        if (room <= 0) {
+          setError(`写真は ${maxFiles} 枚までです`);
+          return;
+        }
+        if (shrunk.files.length > room)
+          setError(
+            `写真は ${maxFiles} 枚までなので、${room} 枚だけ追加しました`,
+          );
+        const added = shrunk.files
+          .slice(0, room)
+          .map((file) => ({ file, url: URL.createObjectURL(file) }));
+        if (source === "paste" && shrunk.errors.length === 0) {
+          setNotice(`貼り付けた画像を ${added.length} 枚追加しました`);
+        }
+        commit([...current, ...added]);
       } catch (err) {
         console.error("写真の取り込みに失敗しました", err);
         setError("写真の取り込みに失敗しました");
@@ -86,7 +84,7 @@ export function PhotoInput({
         setBusy(false);
       }
     },
-    [maxFiles],
+    [maxFiles, commit],
   );
 
   // どこにフォーカスがあっても貼り付けを受け取れるようにする。
@@ -106,18 +104,16 @@ export function PhotoInput({
     return () => window.removeEventListener("paste", onPaste);
   }, [addFiles]);
 
-  function onChange(e: React.ChangeEvent<HTMLInputElement>) {
+  function onSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const files = [...(e.currentTarget.files ?? [])];
-    // 同期し直すので input 自体の選択状態は捨ててよい
+    // 選んだ写真は picked に持つので、input 自体の選択状態は捨ててよい
     e.currentTarget.value = "";
     void addFiles(files, "select");
   }
 
   function remove(url: string) {
-    setPicked((current) => {
-      URL.revokeObjectURL(url);
-      return current.filter((p) => p.url !== url);
-    });
+    URL.revokeObjectURL(url);
+    commit(pickedRef.current.filter((p) => p.url !== url));
     setError(null);
   }
 
@@ -145,12 +141,10 @@ export function PhotoInput({
         </div>
       )}
       <input
-        ref={inputRef}
         type="file"
-        name={name}
         accept="image/*"
         multiple
-        onChange={onChange}
+        onChange={onSelect}
         className={inputClass}
       />
       <p className="text-xs text-zinc-500">

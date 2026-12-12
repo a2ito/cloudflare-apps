@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useEffect, useRef, useState } from "react";
 import { extractImageFile, namePastedImage } from "@/lib/clipboard";
 import { planShrink, type ShrinkProfile } from "@/lib/image-shrink";

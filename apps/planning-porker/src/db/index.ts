@@ -1,9 +1,10 @@
 import { drizzle } from "drizzle-orm/d1";
-import { env } from "cloudflare:workers";
+import { getEnv } from "@/lib/cloudflare";
 import * as schema from "./schema";
 
-export function getDB() {
+export async function getDb() {
+  const env = await getEnv();
   return drizzle(env.DB, { schema });
 }
 
-export type DB = ReturnType<typeof getDB>;
+export type Db = Awaited<ReturnType<typeof getDb>>;

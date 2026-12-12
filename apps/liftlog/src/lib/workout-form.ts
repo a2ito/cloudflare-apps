@@ -4,7 +4,7 @@ import { MAX_REPS, MAX_WEIGHT, WEIGHT_STEP } from "./limits";
  * 実績入力フォームの読み取り。
  *
  * 1 セットごとに `weight:<種目 ID>:<セット番号>` と `reps:<種目 ID>:<セット番号>` の欄を持つ。
- * 欄の数は種目の目標セット数で決まるので、JS なしでも送れる素のフォームにしている。
+ * 欄の数は種目の目標セット数で決まる。画面（useForm）はこの欄名をキーにした平らな JSON を送る。
  */
 
 export const weightField = (exerciseId: number, setNumber: number) =>
@@ -30,7 +30,7 @@ export function isWeight(value: number): boolean {
  * 1 セットも入っていなければエラーにする（空の記録でローテーションだけ進むのを防ぐ）。
  */
 export function parseWorkoutSets(
-  formData: FormData,
+  body: Readonly<Record<string, unknown>>,
   planned: readonly PlannedExercise[],
 ): { ok: true; entries: EnteredExercise[] } | { ok: false; error: string } {
   const entries: EnteredExercise[] = [];
@@ -39,11 +39,11 @@ export function parseWorkoutSets(
     const sets: EnteredSet[] = [];
     for (let setNumber = 1; setNumber <= exercise.targetSets; setNumber++) {
       const rawReps = String(
-        formData.get(repsField(exercise.id, setNumber)) ?? "",
+        body[repsField(exercise.id, setNumber)] ?? "",
       ).trim();
       if (rawReps === "") continue;
       const rawWeight = String(
-        formData.get(weightField(exercise.id, setNumber)) ?? "",
+        body[weightField(exercise.id, setNumber)] ?? "",
       ).trim();
 
       const where = `${exercise.name} の ${setNumber} セット目`;

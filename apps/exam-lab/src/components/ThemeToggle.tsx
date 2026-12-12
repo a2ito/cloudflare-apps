@@ -1,6 +1,4 @@
-"use client";
-
-import { useDarkMode } from "@/hooks/useDarkMode";
+import { useDarkMode } from "@/lib/use-dark-mode";
 
 export function ThemeToggle() {
   const { isDark, toggle } = useDarkMode();

@@ -12,10 +12,16 @@ PORT="${SMOKE_PORT:-8787}"
 LOG="$(mktemp)"
 
 # Secret は本番の値を使わない。起動と画面の表示に必要な名前だけ仮の値で埋める。
-# 手元で実行したときに既存の .dev.vars を壊さないよう、無いときだけ作って最後に消す
+# 手元で実行したときに既存のファイルを壊さないよう、無いときだけ作って最後に消す。
+# Void のアプリ（void.config.ts がある）は .env しか読まず、.dev.vars があると起動を止める
+if [ -f void.config.ts ]; then
+  dev_vars_file=.env
+else
+  dev_vars_file=.dev.vars
+fi
 created_dev_vars=false
-if [ ! -f .dev.vars ]; then
-  cat >.dev.vars <<'EOF'
+if [ ! -f "$dev_vars_file" ]; then
+  cat >"$dev_vars_file" <<'EOF'
 AUTH_SECRET=smoke-test-secret-0123456789abcdef
 AUTH_GOOGLE_ID=smoke-test
 AUTH_GOOGLE_SECRET=smoke-test
@@ -31,13 +37,14 @@ cleanup() {
   # npx を止めても vite preview や workerd が残ることがあるので、ポートで探して止める
   pkill -f "workerd.*${PORT}" 2>/dev/null || true
   pkill -f "vite preview --port ${PORT}" 2>/dev/null || true
-  if [ "$created_dev_vars" = true ]; then rm -f .dev.vars; fi
+  if [ "$created_dev_vars" = true ]; then rm -f "$dev_vars_file"; fi
   rm -f "$LOG"
 }
 trap cleanup EXIT
 
-# D1 を使うアプリは、テーブルが無いとページの描画で落ちる。ローカルの D1 にスキーマを入れる
-if npm pkg get scripts.db:migrate:local | grep -q "d1-migrate"; then
+# D1 を使うアプリは、テーブルが無いとページの描画で落ちる。ローカルの D1 にスキーマを入れる。
+# 旧構成のアプリは cf（d1-migrate.mjs）、Void のアプリは void db migrate で当てる
+if npm pkg get scripts.db:migrate:local | grep -q -E "d1-migrate|void db migrate"; then
   npm run db:migrate:local >/dev/null
 fi
 

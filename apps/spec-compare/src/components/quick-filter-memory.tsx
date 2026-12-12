@@ -1,7 +1,6 @@
-"use client";
-
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "@void/react";
 import { useEffect, useRef } from "react";
+import { asHref } from "@/lib/href";
 import {
   hasQuickKeys,
   parseSavedQuickParams,
@@ -26,12 +25,12 @@ export function QuickFilterMemory({
   fieldIds: readonly number[];
 }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const pathname = router.path;
+  const searchString = router.query.toString();
   const restored = useRef(false);
 
   useEffect(() => {
-    const search = new URLSearchParams(searchParams.toString());
+    const search = new URLSearchParams(searchString);
     const current = pickQuickParams(search, fieldIds);
     if (!restored.current) {
       restored.current = true;
@@ -47,9 +46,13 @@ export function QuickFilterMemory({
         }
         const valid = pickQuickParams(new URLSearchParams(saved), fieldIds);
         if (valid.length > 0) {
-          router.replace(`${pathname}?${withQuickParams(search, valid)}`, {
-            scroll: false,
-          });
+          void router.visit(
+            asHref(`${pathname}?${withQuickParams(search, valid)}`),
+            {
+              replace: true,
+              preserveScroll: true,
+            },
+          );
           return;
         }
       }
@@ -62,7 +65,7 @@ export function QuickFilterMemory({
     } catch {
       // 保存できない環境では、開いている間だけ効く
     }
-  }, [categoryId, fieldIds, pathname, router, searchParams]);
+  }, [categoryId, fieldIds, pathname, router, searchString]);
 
   return null;
 }

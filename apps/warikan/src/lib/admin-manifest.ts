@@ -1,4 +1,4 @@
-import type { MetadataRoute } from "next";
+import type { WebManifest } from "./web-manifest";
 
 // 管理画面の色。アイコン（scripts/gen-icons.mjs の ADMIN）と揃える
 export const ADMIN_THEME_COLOR = "#1e293b";
@@ -8,7 +8,7 @@ export const ADMIN_THEME_COLOR = "#1e293b";
  * id を一般向け（start_url の "/" が id になる）と分けると、ブラウザが別のアプリとして扱う。
  * scope を "/admin/" にすると起動ページの "/admin" 自体が範囲外になるので、末尾の / を付けない
  */
-export function adminManifest(): MetadataRoute.Manifest {
+export function adminManifest(): WebManifest {
   return {
     id: "/admin",
     name: "warikan 管理",

@@ -1,11 +1,7 @@
-"use client";
-
-import Link from "next/link";
-import type { ComponentProps, ReactNode } from "react";
-import { useFormStatus } from "react-dom";
+import { Link } from "@void/react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { LinkPending } from "./link-pending";
 import { Spinner } from "./spinner";
-import type { ActionState } from "@/lib/form";
 
 export { Spinner };
 
@@ -32,16 +28,24 @@ export function Field({
   );
 }
 
+/**
+ * 送信ボタン。処理中は押せず、ぐるぐるを出す。
+ * pending は useForm の form.pending を渡す。disabled はハイドレーション前に送らせないために使う。
+ */
 export function SubmitButton({
   children,
+  pending,
   pendingText = "送信中…",
+  disabled,
   ...props
-}: ComponentProps<"button"> & { pendingText?: string }) {
-  const { pending } = useFormStatus();
+}: Omit<ComponentProps<"button">, "type"> & {
+  pending: boolean;
+  pendingText?: string;
+}) {
   return (
     <button
       type="submit"
-      disabled={pending}
+      disabled={pending || disabled}
       className="inline-flex items-center justify-center rounded-md bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
       {...props}
     >
@@ -61,10 +65,13 @@ export function LinkButton({
   href,
   children,
   variant = "secondary",
+  reloadDocument = false,
 }: {
-  href: string;
+  href: ComponentProps<typeof Link>["href"];
   children: ReactNode;
   variant?: "primary" | "secondary";
+  /** 画面の中で遷移せず、ブラウザの通常の遷移にする（圏外の案内ページなど、通信が不安定なとき） */
+  reloadDocument?: boolean;
 }) {
   const base =
     "inline-flex items-center justify-center rounded-md px-4 py-2 text-sm font-semibold shadow-sm";
@@ -73,89 +80,90 @@ export function LinkButton({
       ? "bg-sky-600 text-white hover:bg-sky-700"
       : "border border-zinc-300 bg-white text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800";
   return (
-    <Link href={href} className={`${base} ${style}`}>
-      {children}
-      <LinkPending className="ml-2" />
+    <Link
+      href={href}
+      reloadDocument={reloadDocument}
+      className={`${base} ${style}`}
+    >
+      {({ pending }) => (
+        <>
+          {children}
+          <LinkPending pending={pending} className="ml-2" />
+        </>
+      )}
     </Link>
   );
 }
 
-/** 目立たせたくない操作（サムネイルの切り替えなど）のボタン */
-export function QuietButton({ children, ...props }: ComponentProps<"button">) {
-  const { pending } = useFormStatus();
+/** 画面に出すエラー。role="alert" で読み上げにも伝える */
+export function ErrorMessage({ message }: { message: string }) {
   return (
-    <button
-      type="submit"
-      disabled={pending}
-      className="inline-flex items-center rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-60 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800"
-      {...props}
+    <p
+      role="alert"
+      className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300"
     >
-      {pending && <Spinner className="mr-2" />}
-      {children}
-    </button>
+      {message}
+    </p>
   );
 }
 
-export function FormMessage({ state }: { state: ActionState }) {
-  if (state.error) {
-    return (
-      <p
-        role="alert"
-        className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300"
-      >
-        {state.error}
-      </p>
-    );
-  }
-  if (state.success) {
-    return (
-      <p
-        role="status"
-        className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-700 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-300"
-      >
-        {state.success}
-      </p>
-    );
-  }
-  return null;
-}
+/** action()（@void/react）の戻り値のうち、ここで使う部分 */
+type ActionReply = { ok: true } | { ok: false; error: { message: string } };
 
-/** 削除など取り消せない操作の前に確認ダイアログを出すフォーム */
-export function ConfirmForm({
-  action,
-  message,
+const quietButtonClass =
+  "inline-flex items-center rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-60 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800";
+const dangerButtonClass =
+  "inline-flex items-center rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-60 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950";
+
+/**
+ * ページアクション（run）を呼ぶボタン。削除など取り消せない操作は confirmMessage で確認してから呼ぶ。
+ * 成功すると Void が画面を読み直す（アクションが返す遷移先があればそこへ進む）。
+ * 処理中は押せず、ぐるぐるを出す。断られたとき・通信に失敗したときは、ボタンの下にメッセージを出す。
+ */
+export function ActionButton({
+  run,
+  confirmMessage,
+  variant = "quiet",
   children,
-  className,
 }: {
-  action: (formData: FormData) => void | Promise<void>;
-  message: string;
+  run: () => Promise<ActionReply>;
+  confirmMessage?: string;
+  variant?: "quiet" | "danger";
   children: ReactNode;
-  className?: string;
 }) {
-  return (
-    <form
-      action={action}
-      className={className}
-      onSubmit={(e) => {
-        if (!window.confirm(message)) e.preventDefault();
-      }}
-    >
-      {children}
-    </form>
-  );
-}
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-export function DangerButton({ children, ...props }: ComponentProps<"button">) {
-  const { pending } = useFormStatus();
+  const onClick = async () => {
+    if (confirmMessage && !window.confirm(confirmMessage)) return;
+    setPending(true);
+    setError(null);
+    try {
+      const reply = await run();
+      if (!reply.ok) setError(reply.error.message);
+    } catch (e) {
+      // 通信失敗などで action() が throw したとき。未処理の rejection にせず、原因はコンソールに残す
+      console.error("操作に失敗しました", e);
+      setError(
+        "操作に失敗しました。通信の状態を確かめて、もう一度お試しください",
+      );
+    } finally {
+      setPending(false);
+    }
+  };
+
   return (
-    <button
-      type="submit"
-      disabled={pending}
-      className="inline-flex items-center rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-60 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950"
-      {...props}
-    >
-      {pending && <Spinner className="mr-2" />}
-      {children}
-    </button>
+    <div className="space-y-1">
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => void onClick()}
+        className={variant === "danger" ? dangerButtonClass : quietButtonClass}
+      >
+        {pending && <Spinner className="mr-2" />}
+        {children}
+      </button>
+      {error && <ErrorMessage message={error} />}
+    </div>
   );
 }

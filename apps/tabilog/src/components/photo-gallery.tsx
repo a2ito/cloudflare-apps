@@ -1,11 +1,10 @@
-"use client";
-
-import { useCallback, useEffect, useRef, useState } from "react";
-import { deletePhotoAction, setCoverPhotoAction } from "@/app/actions/entries";
-import { ConfirmForm, DangerButton, QuietButton } from "./ui";
+import { action } from "@void/react";
+import { useEffect, useRef, useState } from "react";
+import type { PhotoView } from "@/lib/trip-view";
+import { ActionButton } from "./ui";
 
 /** 表示に必要なものだけ。URL とダウンロード名はサーバ側で作って渡す */
-export type GalleryPhoto = { id: number; src: string; downloadName: string };
+export type GalleryPhoto = PhotoView;
 
 const viewerButtonClass =
   "rounded-md border border-white/40 bg-black/50 px-3 py-1.5 text-sm font-medium text-white hover:bg-black/70";
@@ -16,7 +15,16 @@ const viewerButtonClass =
  * ビューアは <dialog> の showModal で開く。Escape で閉じることと、
  * 背面へフォーカスが抜けないことをブラウザに任せられるため。
  */
-export function PhotoGallery({ photos }: { photos: GalleryPhoto[] }) {
+export function PhotoGallery({
+  tripId,
+  entryId,
+  photos,
+}: {
+  tripId: number;
+  entryId: number;
+  photos: GalleryPhoto[];
+}) {
+  const params = { id: String(tripId), entryId: String(entryId) };
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -34,16 +42,11 @@ export function PhotoGallery({ photos }: { photos: GalleryPhoto[] }) {
     }
   }, [open]);
 
-  const step = useCallback(
-    (by: number) => {
-      setOpenIndex((current) =>
-        current === null
-          ? null
-          : (current + by + photos.length) % photos.length,
-      );
-    },
-    [photos.length],
-  );
+  const step = (by: number) => {
+    setOpenIndex((current) =>
+      current === null ? null : (current + by + photos.length) % photos.length,
+    );
+  };
 
   return (
     <div>
@@ -69,18 +72,29 @@ export function PhotoGallery({ photos }: { photos: GalleryPhoto[] }) {
                   サムネイル
                 </span>
               ) : (
-                <form action={setCoverPhotoAction}>
-                  <input type="hidden" name="id" value={photo.id} />
-                  <QuietButton>サムネにする</QuietButton>
-                </form>
+                <ActionButton
+                  run={() =>
+                    action("/trips/[id]/entries/[entryId]?cover", {
+                      params,
+                      data: { photoId: photo.id },
+                    })
+                  }
+                >
+                  サムネにする
+                </ActionButton>
               )}
-              <ConfirmForm
-                action={deletePhotoAction}
-                message="この写真を削除しますか？"
+              <ActionButton
+                variant="danger"
+                confirmMessage="この写真を削除しますか？"
+                run={() =>
+                  action("/trips/[id]/entries/[entryId]?removePhoto", {
+                    params,
+                    data: { photoId: photo.id },
+                  })
+                }
               >
-                <input type="hidden" name="id" value={photo.id} />
-                <DangerButton>写真を削除</DangerButton>
-              </ConfirmForm>
+                写真を削除
+              </ActionButton>
             </div>
           </div>
         ))}

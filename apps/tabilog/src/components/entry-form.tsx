@@ -1,49 +1,96 @@
-"use client";
-
-import { useActionState, useState } from "react";
-import { saveEntry } from "@/app/actions/entries";
-import type { EntryWithMeta, TripWithCurrencies } from "@/db/queries";
-import { nowWallClock } from "@/lib/datetime";
+import { useForm } from "@void/react";
+import { currencyChoices, initialEntryForm } from "@/lib/entry-form";
 import { ENTRY_KIND_OPTIONS } from "@/lib/entry-kinds";
-import { initialActionState } from "@/lib/form";
 import { MAP_URL_EXAMPLE } from "@/lib/map-url";
-import {
-  currencyLabel,
-  DEFAULT_CURRENCY,
-  minorToInput,
-  normalizeCurrency,
-} from "@/lib/money";
+import { currencyLabel } from "@/lib/money";
+import type { EntryView, TripView } from "@/lib/trip-view";
+import { useHydrated } from "@/lib/use-hydrated";
 import { PhotoInput } from "./photo-input";
-import { Field, FormMessage, inputClass, SubmitButton } from "./ui";
+import { ErrorMessage, Field, inputClass, SubmitButton } from "./ui";
 
+/**
+ * 保存したら、アクション（entries/new.server.ts / entries/[entryId]/edit.server.ts）が記録の画面へ進める。
+ * 入力の誤り（422）は form.error に入る。ログイン切れなど他の失敗も画面に出す（throwOnError: false）。
+ * 欄はすべて useForm の状態で持つ。写真は File の配列で、写真があるときだけ multipart で送られる。
+ */
+const options = { throwOnError: false } as const;
+
+/** 新規と編集は同じ入力の形なので、どちらの useForm の戻り値も受けられる */
+type FormModel = ReturnType<typeof useForm<"/trips/[id]/entries/new">>;
+
+/** 記録の入力欄。entry があれば編集、無ければ新規 */
 export function EntryForm({
   trip,
   entry,
+  nowStr,
 }: {
-  trip: TripWithCurrencies;
-  entry?: EntryWithMeta;
+  trip: TripView;
+  entry?: EntryView;
+  /** 「いま」は loader で決めて渡す（SSR とハイドレーションでずれないように） */
+  nowStr: string;
 }) {
-  const [state, formAction] = useActionState(saveEntry, initialActionState);
-  // 現地で払うとは限らない（日本で先に払った宿代など）ので、入力通貨を選べるようにする。
-  // 円はどの旅行でも使えるので、旅行に登録された現地通貨と並べて選ばせる
-  const choices = [...trip.currencies.map((c) => c.code), DEFAULT_CURRENCY];
-  const defaultCurrency = normalizeCurrency(
-    entry?.amountCurrency ?? choices[0] ?? DEFAULT_CURRENCY,
+  return entry ? (
+    <EditEntryForm trip={trip} entry={entry} nowStr={nowStr} />
+  ) : (
+    <NewEntryForm trip={trip} nowStr={nowStr} />
   );
-  const [inputCurrency, setInputCurrency] = useState(defaultCurrency);
+}
+
+function NewEntryForm({ trip, nowStr }: { trip: TripView; nowStr: string }) {
+  const form = useForm(
+    "/trips/[id]/entries/new",
+    initialEntryForm(trip, undefined, nowStr),
+    { ...options, params: { id: String(trip.id) } },
+  );
+  return <EntryFormView form={form} trip={trip} submitLabel="記録する" />;
+}
+
+function EditEntryForm({
+  trip,
+  entry,
+  nowStr,
+}: {
+  trip: TripView;
+  entry: EntryView;
+  nowStr: string;
+}) {
+  const form = useForm(
+    "/trips/[id]/entries/[entryId]/edit?save",
+    initialEntryForm(trip, entry, nowStr),
+    {
+      ...options,
+      params: { id: String(trip.id), entryId: String(entry.id) },
+    },
+  );
+  return <EntryFormView form={form} trip={trip} submitLabel="更新する" />;
+}
+
+function EntryFormView({
+  form,
+  trip,
+  submitLabel,
+}: {
+  form: FormModel;
+  trip: TripView;
+  submitLabel: string;
+}) {
+  // ハイドレーション前に送ると標準の GET 送信になり入力が消えるので、それまでは送れなくする
+  const hydrated = useHydrated();
+  const { data, setData } = form;
+  // 円はどの旅行でも使えるので、旅行に登録された現地通貨と並べて選ばせる
+  const choices = currencyChoices(trip);
   // 選択肢が 1 つ（＝円だけの旅行）なら選ばせる意味がない
   const canChooseCurrency = choices.length > 1;
 
   return (
-    <form action={formAction} className="space-y-4">
-      <input type="hidden" name="tripId" value={trip.id} />
-      {entry && <input type="hidden" name="id" value={entry.id} />}
-      <FormMessage state={state} />
+    <form action={form.post} className="space-y-4">
+      {form.error && <ErrorMessage message={form.error.message} />}
 
       <Field label="種別">
         <select
           name="kind"
-          defaultValue={entry?.kind ?? "food"}
+          value={data.kind}
+          onChange={(e) => setData("kind", e.target.value)}
           className={inputClass}
         >
           {ENTRY_KIND_OPTIONS.map((k) => (
@@ -57,7 +104,8 @@ export function EntryForm({
       <Field label="何を？">
         <input
           name="title"
-          defaultValue={entry?.title ?? ""}
+          value={data.title}
+          onChange={(e) => setData("title", e.target.value)}
           required
           maxLength={200}
           className={inputClass}
@@ -69,7 +117,8 @@ export function EntryForm({
         <Field label="エリア" hint="旅行に登録した場所から選びます">
           <select
             name="areaId"
-            defaultValue={String(entry?.areaId ?? 0)}
+            value={data.areaId}
+            onChange={(e) => setData("areaId", e.target.value)}
             className={inputClass}
           >
             <option value="0">指定しない</option>
@@ -85,7 +134,8 @@ export function EntryForm({
       <Field label="どこで？">
         <input
           name="place"
-          defaultValue={entry?.place ?? ""}
+          value={data.place}
+          onChange={(e) => setData("place", e.target.value)}
           maxLength={200}
           className={inputClass}
           placeholder="鼎泰豐 本店"
@@ -99,7 +149,8 @@ export function EntryForm({
         <input
           type="url"
           name="mapUrl"
-          defaultValue={entry?.mapUrl ?? ""}
+          value={data.mapUrl}
+          onChange={(e) => setData("mapUrl", e.target.value)}
           maxLength={2000}
           inputMode="url"
           className={inputClass}
@@ -114,20 +165,17 @@ export function EntryForm({
             <input
               name="amount"
               inputMode="decimal"
-              defaultValue={
-                entry?.amountMinor != null
-                  ? minorToInput(entry.amountMinor, defaultCurrency)
-                  : ""
-              }
+              value={data.amount}
+              onChange={(e) => setData("amount", e.target.value)}
               className={`${inputClass} min-w-0 flex-1`}
               placeholder="200"
             />
-            {canChooseCurrency ? (
+            {canChooseCurrency && (
               <div className="w-28 shrink-0">
                 <select
                   name="amountCurrency"
-                  value={inputCurrency}
-                  onChange={(e) => setInputCurrency(e.target.value)}
+                  value={data.amountCurrency}
+                  onChange={(e) => setData("amountCurrency", e.target.value)}
                   aria-label="金額の通貨"
                   className={inputClass}
                 >
@@ -138,12 +186,6 @@ export function EntryForm({
                   ))}
                 </select>
               </div>
-            ) : (
-              <input
-                type="hidden"
-                name="amountCurrency"
-                value={inputCurrency}
-              />
             )}
           </div>
         </Field>
@@ -151,7 +193,8 @@ export function EntryForm({
           <input
             type="datetime-local"
             name="happenedAt"
-            defaultValue={entry?.happenedAt ?? nowWallClock()}
+            value={data.happenedAt}
+            onChange={(e) => setData("happenedAt", e.target.value)}
             required
             className={inputClass}
           />
@@ -161,7 +204,8 @@ export function EntryForm({
       <Field label="評価" hint="美味しかった・よかった度合い">
         <select
           name="rating"
-          defaultValue={String(entry?.rating ?? 0)}
+          value={data.rating}
+          onChange={(e) => setData("rating", e.target.value)}
           className={inputClass}
         >
           <option value="0">未評価</option>
@@ -176,7 +220,8 @@ export function EntryForm({
       <Field label="感想">
         <textarea
           name="note"
-          defaultValue={entry?.note ?? ""}
+          value={data.note}
+          onChange={(e) => setData("note", e.target.value)}
           rows={4}
           maxLength={2000}
           className={inputClass}
@@ -185,10 +230,16 @@ export function EntryForm({
       </Field>
 
       <Field label="写真">
-        <PhotoInput name="photos" />
+        <PhotoInput onChange={(files) => setData("photos", files)} />
       </Field>
 
-      <SubmitButton>{entry ? "更新する" : "記録する"}</SubmitButton>
+      <SubmitButton
+        pending={form.pending}
+        disabled={!hydrated}
+        pendingText="保存中…"
+      >
+        {submitLabel}
+      </SubmitButton>
     </form>
   );
 }

@@ -1,4 +1,3 @@
-import type { Exercise } from "@/db/schema";
 import {
   MAX_INCREMENT,
   MAX_REPS,
@@ -8,18 +7,32 @@ import {
 } from "@/lib/limits";
 import { inputClass } from "./ui";
 
-type Defaults = Partial<
-  Pick<Exercise, "name" | "targetSets" | "targetReps" | "weight" | "increment">
->;
+/** 種目のフォームの値。欄はすべて文字列で持つ（送るときもそのまま） */
+export type ExerciseDraft = {
+  name: string;
+  weight: string;
+  targetReps: string;
+  targetSets: string;
+  increment: string;
+};
+
+export type ExerciseField = keyof ExerciseDraft;
+
+/** 追加フォームの初期値。上げ幅だけ、よく使う 2.5kg を入れておく */
+export const emptyExercise: ExerciseDraft = {
+  name: "",
+  weight: "",
+  targetReps: "",
+  targetSets: "",
+  increment: "2.5",
+};
 
 function NumberField({
   label,
-  name,
   unit,
   ...rest
 }: {
   label: string;
-  name: string;
   unit: string;
 } & React.ComponentProps<"input">) {
   return (
@@ -27,7 +40,6 @@ function NumberField({
       {label}
       <span className="flex items-center gap-1">
         <input
-          name={name}
           type="number"
           required
           className={`${inputClass} w-20 text-right text-base text-zinc-900 dark:text-zinc-100`}
@@ -39,17 +51,24 @@ function NumberField({
   );
 }
 
-/** 種目の追加と編集で共通の欄 */
-export function ExerciseFields({ defaults = {} }: { defaults?: Defaults }) {
+/** 種目の追加と編集で共通の欄。値は useForm が持つので、呼び出し側から受ける */
+export function ExerciseFields({
+  data,
+  setData,
+}: {
+  data: ExerciseDraft;
+  setData: (field: ExerciseField, value: string) => void;
+}) {
   return (
     <div className="space-y-3">
       <input
         name="name"
+        value={data.name}
+        onChange={(e) => setData("name", e.target.value)}
         required
         maxLength={50}
         placeholder="種目名（例: ベンチプレス）"
         aria-label="種目名"
-        defaultValue={defaults.name}
         className={`${inputClass} w-full`}
       />
       <div className="flex flex-wrap gap-3">
@@ -61,7 +80,8 @@ export function ExerciseFields({ defaults = {} }: { defaults?: Defaults }) {
           max={MAX_WEIGHT}
           step={WEIGHT_STEP}
           inputMode="decimal"
-          defaultValue={defaults.weight}
+          value={data.weight}
+          onChange={(e) => setData("weight", e.target.value)}
         />
         <NumberField
           label="回数"
@@ -71,7 +91,8 @@ export function ExerciseFields({ defaults = {} }: { defaults?: Defaults }) {
           max={MAX_REPS}
           step={1}
           inputMode="numeric"
-          defaultValue={defaults.targetReps}
+          value={data.targetReps}
+          onChange={(e) => setData("targetReps", e.target.value)}
         />
         <NumberField
           label="セット"
@@ -81,7 +102,8 @@ export function ExerciseFields({ defaults = {} }: { defaults?: Defaults }) {
           max={MAX_SETS}
           step={1}
           inputMode="numeric"
-          defaultValue={defaults.targetSets}
+          value={data.targetSets}
+          onChange={(e) => setData("targetSets", e.target.value)}
         />
         <NumberField
           label="上げ幅"
@@ -91,7 +113,8 @@ export function ExerciseFields({ defaults = {} }: { defaults?: Defaults }) {
           max={MAX_INCREMENT}
           step={WEIGHT_STEP}
           inputMode="decimal"
-          defaultValue={defaults.increment ?? 2.5}
+          value={data.increment}
+          onChange={(e) => setData("increment", e.target.value)}
         />
       </div>
     </div>

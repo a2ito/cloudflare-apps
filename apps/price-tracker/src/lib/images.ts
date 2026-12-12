@@ -47,3 +47,23 @@ export async function deleteImage(key: string | null): Promise<void> {
 }
 
 export { imageUrl } from "./image-url";
+
+const IMAGE_ROUTE_PREFIX = "/api/images/";
+
+/**
+ * /api/images/<key> のパスから R2 のキーを取り出す。
+ * このアプリが保存するキー（products/ の下）以外は null。バケットの別の領域を読ませない
+ */
+export function imageObjectKey(pathname: string): string | null {
+  if (!pathname.startsWith(IMAGE_ROUTE_PREFIX)) return null;
+  let key: string;
+  try {
+    key = decodeURIComponent(pathname.slice(IMAGE_ROUTE_PREFIX.length));
+  } catch {
+    return null;
+  }
+  // ".." などで products/ の外へ出させない
+  if (!key.startsWith("products/") || key.split("/").includes(".."))
+    return null;
+  return key;
+}

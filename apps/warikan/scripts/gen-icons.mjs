@@ -3,7 +3,7 @@
  *
  * 画像ライブラリを足さずに済ませたいので、4 倍の解像度で単純に塗ってから
  * 縮小して滑らかにし、zlib で PNG を書き出している（apps/tabilog と同じ作り）。
- * 図柄は src/app/icon.svg（緑の角丸に白い W）に合わせている。
+ * 図柄は public/icon.svg（緑の角丸に白い W）に合わせている。
  * 管理画面（/admin）を別のアプリとしてホーム画面に置けるよう、色違いの版も作る。
  * デザインを変えたら `node scripts/gen-icons.mjs` で作り直す。
  */
@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 const ICONS_DIR = join(process.cwd(), "public", "icons");
-const APP_DIR = join(process.cwd(), "src", "app");
+const APP_DIR = join(process.cwd(), "public");
 
 // 一般向け: 緑の地に白い W
 const MAIN = { bg: [16, 185, 129, 255], fg: [255, 255, 255, 255] }; // emerald-500 / white
@@ -207,7 +207,7 @@ function write(file, size, opts = {}) {
 write(join(ICONS_DIR, "icon-192.png"), 192);
 write(join(ICONS_DIR, "icon-512.png"), 512);
 write(join(ICONS_DIR, "icon-maskable-512.png"), 512, { maskable: true });
-// iOS のホーム画面用。Next.js が app/apple-icon.png から <link> を足す。
+// iOS のホーム画面用。head の apple-touch-icon（src/lib/head.ts）が指す。
 // 角丸は OS 側が付けるので四角いまま出す
 write(join(APP_DIR, "apple-icon.png"), 180, { maskable: true });
 
@@ -217,7 +217,7 @@ write(join(ICONS_DIR, "admin-maskable-512.png"), 512, {
   maskable: true,
   colors: ADMIN,
 });
-// app/admin/apple-icon.png は /admin の下のページだけで、全体の apple-icon.png に代わって使われる
+// public/admin/apple-icon.png は /admin の下のページだけで、全体の apple-icon.png に代わって使われる（src/lib/head.ts）
 write(join(APP_DIR, "admin", "apple-icon.png"), 180, {
   maskable: true,
   colors: ADMIN,

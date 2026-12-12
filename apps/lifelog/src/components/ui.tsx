@@ -1,10 +1,6 @@
-"use client";
-
-import Link from "next/link";
+import { Link } from "@void/react";
 import type { ComponentProps, ReactNode } from "react";
-import { useFormStatus } from "react-dom";
 import { Spinner } from "./spinner";
-import type { ActionState } from "@/lib/form";
 
 export { Spinner };
 
@@ -31,16 +27,21 @@ export function Field({
   );
 }
 
+/** 送信ボタン。pending の間は文字をぐるぐると差し替える。disabled で送れない間も押せなくする */
 export function SubmitButton({
   children,
+  pending,
   pendingText = "送信中…",
+  disabled,
   ...props
-}: ComponentProps<"button"> & { pendingText?: string }) {
-  const { pending } = useFormStatus();
+}: Omit<ComponentProps<"button">, "type"> & {
+  pending: boolean;
+  pendingText?: string;
+}) {
   return (
     <button
       type="submit"
-      disabled={pending}
+      disabled={pending || disabled}
       className="inline-flex items-center justify-center rounded-md bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-60"
       {...props}
     >
@@ -61,7 +62,7 @@ export function LinkButton({
   children,
   variant = "secondary",
 }: {
-  href: string;
+  href: ComponentProps<typeof Link>["href"];
   children: ReactNode;
   variant?: "primary" | "secondary";
 }) {
@@ -78,66 +79,17 @@ export function LinkButton({
   );
 }
 
-export function FormMessage({ state }: { state: ActionState }) {
-  if (state.error) {
-    return (
-      <p
-        role="alert"
-        className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300"
-      >
-        {state.error}
-      </p>
-    );
-  }
-  if (state.success) {
-    return (
-      <p
-        role="status"
-        className="rounded-md border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-700 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-300"
-      >
-        {state.success}
-      </p>
-    );
-  }
-  return null;
-}
-
-/** 削除など取り消せない操作の前に確認ダイアログを出すフォーム */
-export function ConfirmForm({
-  action,
-  message,
-  children,
-  className,
-}: {
-  action: (formData: FormData) => void | Promise<void>;
-  message: string;
-  children: ReactNode;
-  className?: string;
-}) {
+/** 失敗の知らせ。スクリーンリーダーにも読ませる */
+export function ErrorMessage({ message }: { message: string }) {
   return (
-    <form
-      action={action}
-      className={className}
-      onSubmit={(e) => {
-        if (!window.confirm(message)) e.preventDefault();
-      }}
+    <p
+      role="alert"
+      className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300"
     >
-      {children}
-    </form>
+      {message}
+    </p>
   );
 }
 
-export function DangerButton({ children, ...props }: ComponentProps<"button">) {
-  const { pending } = useFormStatus();
-  return (
-    <button
-      type="submit"
-      disabled={pending}
-      className="inline-flex items-center rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-60 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950"
-      {...props}
-    >
-      {pending && <Spinner className="mr-2" />}
-      {children}
-    </button>
-  );
-}
+export const dangerButtonClass =
+  "inline-flex items-center rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-60 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950";

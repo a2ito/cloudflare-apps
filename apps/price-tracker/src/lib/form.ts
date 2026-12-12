@@ -1,10 +1,6 @@
 import { z } from "zod";
 import { isSafeExternalUrl } from "./url";
 
-export type ActionState = { error?: string; success?: string };
-
-export const initialActionState: ActionState = {};
-
 /** FormData を Zod スキーマで検証し、失敗時は先頭のメッセージを返す */
 export function parseForm<T extends z.ZodTypeAny>(
   schema: T,
@@ -75,3 +71,10 @@ export const variantFields = {
 };
 
 export { optionalText };
+
+/** URL のパラメータの ID。正の整数でなければ null（その商品などは無いものとして 404 にする） */
+export function parsePathId(raw: string | undefined): number | null {
+  if (raw === undefined) return null;
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}

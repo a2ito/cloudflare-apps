@@ -30,7 +30,12 @@ describe("写真のビューア", () => {
   });
 
   it("先頭以外の写真には「サムネにする」を出す", () => {
-    expect(source).toContain("setCoverPhotoAction");
+    expect(source).toContain('action("/drinks/[id]?cover"');
     expect(source).toMatch(/index === 0 \? \(/);
+  });
+
+  it("写真の削除は確認してから、ページアクションを呼ぶ", () => {
+    expect(source).toContain('action("/drinks/[id]?removePhoto"');
+    expect(source).toContain('confirmMessage="この写真を削除しますか？"');
   });
 });

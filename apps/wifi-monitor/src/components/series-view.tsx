@@ -1,36 +1,23 @@
-import Link from "next/link";
+import { Link } from "@void/react";
+import type { Href } from "void/routes";
 import { LineChart } from "@/components/line-chart";
-import type { Db } from "@/db";
-import { getSeries, type SeriesTarget } from "@/db/queries";
 import { RANGES, type RangeKey } from "@/lib/limits";
+import type { SeriesData } from "@/server/series";
 
 /**
  * 期間の切り替えと計測のグラフ。端末の画面とネットワークの画面で共通に使う。
- * target が持ち主のものかは呼び出し側で確かめておく。
+ * データは loader が引いて渡す（server/series.ts）。
  */
-export async function SeriesView({
-  db,
-  target,
-  rangeKey,
+export function SeriesView({
+  series,
   basePath,
-  now,
 }: {
-  db: Db;
-  target: SeriesTarget;
-  rangeKey: RangeKey;
+  series: SeriesData;
   /** 期間の切り替えのリンク先（?range= を付ける） */
   basePath: string;
-  now: Date;
 }) {
+  const { rangeKey, from, to, points } = series;
   const range = RANGES[rangeKey];
-  const to = Math.floor(now.getTime() / 1000);
-  const from = to - range.seconds;
-  const series = await getSeries(
-    db,
-    target,
-    new Date(from * 1000).toISOString(),
-    range.bucketSeconds,
-  );
 
   const common = {
     from,
@@ -41,7 +28,7 @@ export async function SeriesView({
   };
   const pick = (
     key: "rssi" | "latencyMs" | "packetLossPct" | "downloadMbps" | "txRateMbps",
-  ) => series.map((p) => ({ t: p.t, v: p[key] }));
+  ) => points.map((p) => ({ t: p.t, v: p[key] }));
 
   return (
     <>
@@ -49,7 +36,7 @@ export async function SeriesView({
         {(Object.keys(RANGES) as RangeKey[]).map((key) => (
           <Link
             key={key}
-            href={`${basePath}?range=${key}`}
+            href={`${basePath}?range=${key}` as Href}
             aria-current={key === rangeKey ? "page" : undefined}
             className={
               key === rangeKey

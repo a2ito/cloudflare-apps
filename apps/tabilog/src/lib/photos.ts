@@ -1,4 +1,5 @@
-import { getEnv } from "./cloudflare";
+import { extensionForType } from "./clipboard";
+import { getEnv, readEnvString } from "./cloudflare";
 import {
   isAllowedPhotoType,
   MAX_PHOTO_BYTES,
@@ -6,47 +7,43 @@ import {
 } from "./photo-limits";
 
 const CACHE_CONTROL = "public, max-age=31536000, immutable";
-export const PHOTO_LIMITS = {
-  maxBytes: MAX_PHOTO_BYTES,
-  maxCount: MAX_PHOTOS_PER_ENTRY,
-} as const;
 
-function extensionFor(type: string): string {
-  switch (type) {
-    case "image/png":
-      return "png";
-    case "image/webp":
-      return "webp";
-    case "image/gif":
-      return "gif";
-    default:
-      return "jpg";
-  }
-}
+/** 写真の置き場所。/api/photos はこの接頭辞の外を辿らせない */
+export const PHOTO_KEY_PREFIX = "trips/";
 
 export type StoredPhoto = { key: string; contentType: string };
 
-/** FormData から取り出した写真を R2 に保存してキーを返す。中身の無いファイルは無視する */
+/** 中身の無い file input（何も選ばずに送信したとき）を除く */
+export function nonEmptyFiles(files: readonly File[]): File[] {
+  return files.filter((f) => f && f.size > 0);
+}
+
+/**
+ * 保存してよい写真か。記録を書き込む前に確かめるため、R2 に触れずに判定する
+ * （写真が駄目なのに記録だけ保存されると、送り直したときに同じ記録が 2 件になる）。
+ */
+export function validatePhotos(files: readonly File[]): string | null {
+  if (files.length > MAX_PHOTOS_PER_ENTRY)
+    return `写真は一度に ${MAX_PHOTOS_PER_ENTRY} 枚までです`;
+  for (const file of files) {
+    if (!isAllowedPhotoType(file.type))
+      return `対応していない画像形式です: ${file.type || "不明"}`;
+    if (file.size > MAX_PHOTO_BYTES)
+      return "画像サイズは 5MB 以下にしてください";
+  }
+  return null;
+}
+
+/** 写真を R2 に保存してキーを返す。呼ぶ前に validatePhotos で確かめておくこと */
 export async function storePhotos(
   files: readonly File[],
   tripId: number,
 ): Promise<StoredPhoto[]> {
-  const targets = files.filter((f) => f && f.size > 0);
-  if (targets.length === 0) return [];
-  if (targets.length > MAX_PHOTOS_PER_ENTRY) {
-    throw new Error(`写真は一度に ${MAX_PHOTOS_PER_ENTRY} 枚までです`);
-  }
-  for (const file of targets) {
-    if (!isAllowedPhotoType(file.type))
-      throw new Error(`対応していない画像形式です: ${file.type || "不明"}`);
-    if (file.size > MAX_PHOTO_BYTES)
-      throw new Error("画像サイズは 5MB 以下にしてください");
-  }
-
+  if (files.length === 0) return [];
   const env = await getEnv();
   const stored: StoredPhoto[] = [];
-  for (const file of targets) {
-    const key = `trips/${tripId}/${crypto.randomUUID()}.${extensionFor(file.type)}`;
+  for (const file of files) {
+    const key = `${PHOTO_KEY_PREFIX}${tripId}/${crypto.randomUUID()}.${extensionForType(file.type)}`;
     await env.PHOTOS_BUCKET.put(key, await file.arrayBuffer(), {
       // キーは UUID で、同じキーの中身が入れ替わることはない。CDN とブラウザに
       // 恒久的にキャッシュさせてよい。
@@ -64,10 +61,10 @@ export async function deletePhotos(keys: readonly string[]): Promise<void> {
 }
 
 /**
- * 写真の配信 URL。R2 のカスタムドメインを直に指すので Worker を経由しない。
+ * 写真の配信 URL。基底 URL があれば R2 のカスタムドメインを直に指すので Worker を経由しない。
  *
- * Route Handler (/api/photos) 経由だと写真 1 枚につき Worker が 1 回起動し、その
- * すべてで better-auth のセッション復号が走る。CDN から直に返せば Worker は起動しない。
+ * /api/photos 経由だと写真 1 枚につき Worker が 1 回起動し、そのすべてで
+ * better-auth のセッション復号が走る。CDN から直に返せば Worker は起動しない。
  *
  * 引き換えに、写真は URL を知っていれば認証なしで取得できる。キーが UUID v4 で
  * 推測できないことに依存している。バケットの一覧は公開されないため列挙もできない。
@@ -77,8 +74,12 @@ export async function deletePhotos(keys: readonly string[]): Promise<void> {
  * R2 に入り、カスタムドメインからは取れないためこの経路が要る。本番でも渡し忘れた
  * ときは CPU 削減が効かないだけで写真は出る。
  */
-export function photoUrl(key: string): string {
-  const base = process.env.NEXT_PUBLIC_PHOTOS_BASE_URL;
+export function photoUrl(base: string | undefined, key: string): string {
   if (base) return `${base.replace(/\/+$/, "")}/${key}`;
   return `/api/photos/${key}`;
+}
+
+/** 写真の配信の基底 URL（Worker の var PHOTOS_BASE_URL。void.config.ts が Build variable から入れる） */
+export async function getPhotoBaseUrl(): Promise<string | undefined> {
+  return readEnvString(await getEnv(), "PHOTOS_BASE_URL");
 }

@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect } from "react";
 
 /** ホーム画面へのインストールを可能にするため Service Worker を登録する */

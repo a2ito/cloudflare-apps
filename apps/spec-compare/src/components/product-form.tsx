@@ -1,9 +1,4 @@
-"use client";
-
-import { useActionState } from "react";
-import type { Product, SpecField } from "@/db/schema";
 import type { SpecCell } from "@/lib/compare";
-import { initialActionState, type ActionState } from "@/lib/form";
 import { imageUrl } from "@/lib/image-url";
 import { PRODUCT_IMAGE } from "@/lib/image-shrink";
 import {
@@ -14,16 +9,26 @@ import {
   specInputName,
 } from "@/lib/spec-form";
 import { ImageInput } from "./image-input";
-import { Field, FormMessage, inputClass, LinkButton, SubmitButton } from "./ui";
+import type { FieldView, ProductView } from "@/lib/views";
+import {
+  ActionForm,
+  type ActionTarget,
+  Field,
+  FormMessage,
+  inputClass,
+  LinkButton,
+  SubmitButton,
+} from "./ui";
 
 type Props = {
-  action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
+  /** 送り先のページアクション（登録は /products/new?createProduct、編集は /products/[id]/edit?updateProduct） */
+  target: ActionTarget;
   categoryId: number;
-  fields: SpecField[];
+  fields: FieldView[];
   makers: string[];
   stores: string[];
   /** 渡すと編集フォームになる */
-  product?: Product;
+  product?: ProductView;
   specs?: Record<number, SpecCell>;
 };
 
@@ -31,7 +36,7 @@ function SpecInput({
   field,
   cell,
 }: {
-  field: SpecField;
+  field: FieldView;
   cell: SpecCell | undefined;
 }) {
   const name = specInputName(field.id);
@@ -75,7 +80,7 @@ function SpecInput({
 }
 
 export function ProductForm({
-  action,
+  target,
   categoryId,
   fields,
   makers,
@@ -83,17 +88,16 @@ export function ProductForm({
   product,
   specs,
 }: Props) {
-  const [state, formAction] = useActionState(action, initialActionState);
   const isEdit = product !== undefined;
 
   return (
-    <form action={formAction} className="space-y-5">
+    <ActionForm {...target} messages="manual" className="space-y-5">
       {isEdit ? (
         <input type="hidden" name="id" value={product.id} />
       ) : (
         <input type="hidden" name="categoryId" value={categoryId} />
       )}
-      <FormMessage state={state} />
+      <FormMessage />
 
       <Field label="商品名">
         <input
@@ -224,6 +228,6 @@ export function ProductForm({
           キャンセル
         </LinkButton>
       </div>
-    </form>
+    </ActionForm>
   );
 }

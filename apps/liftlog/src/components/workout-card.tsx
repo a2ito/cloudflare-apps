@@ -1,11 +1,11 @@
-import type { WorkoutWithSets } from "@/db/queries";
+import type { WorkoutView } from "@/lib/view";
 import { formatDay } from "@/lib/date";
 import { formatWeight } from "@/lib/training";
 import { cardClass } from "./ui";
 
 /** セットを種目ごとにまとめる。セットは種目を入れた順に並んでいる */
-function groupByExercise(sets: WorkoutWithSets["sets"]) {
-  const groups: { name: string; sets: WorkoutWithSets["sets"] }[] = [];
+function groupByExercise(sets: WorkoutView["sets"]) {
+  const groups: { name: string; sets: WorkoutView["sets"] }[] = [];
   for (const set of sets) {
     const last = groups.at(-1);
     if (last?.name === set.exerciseName) last.sets.push(set);
@@ -18,7 +18,7 @@ export function WorkoutCard({
   workout,
   action,
 }: {
-  workout: WorkoutWithSets;
+  workout: WorkoutView;
   action?: React.ReactNode;
 }) {
   return (

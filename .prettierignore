@@ -5,3 +5,5 @@ package-lock.json
 
 # drizzle-kit が生成するマイグレーションの記録
 **/drizzle/**/meta/
+# Void のアプリ（sourceDir: src）の置き場所
+**/src/db/migrations/meta/

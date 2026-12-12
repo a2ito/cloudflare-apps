@@ -8,6 +8,11 @@ import {
   text,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
+// 画面（.tsx）からも使う定数なので src/lib に置く。アプリのフォルダの外は import しない
+import { BETTER, FIELD_KINDS } from "../lib/field-kinds";
+
+export { BETTER, FIELD_KINDS } from "../lib/field-kinds";
+export type { Better, FieldKind } from "../lib/field-kinds";
 
 const timestamp = (name: string) =>
   text(name)
@@ -27,18 +32,6 @@ export const categories = sqliteTable("categories", {
   priceScoreWeight: integer("price_score_weight").notNull().default(0),
   createdAt: timestamp("created_at"),
 });
-
-/**
- * スペック項目の値の型。
- * number は数値で大小を比べる。bool は「あり / なし」で、あり = 1 として数値と同じ列に持つ。
- * text は型番や CPU 名など、大小を決められないもの
- */
-export const FIELD_KINDS = ["number", "text", "bool"] as const;
-export type FieldKind = (typeof FIELD_KINDS)[number];
-
-/** どちらの値が良いか。none は比べない（色や型番など） */
-export const BETTER = ["higher", "lower", "none"] as const;
-export type Better = (typeof BETTER)[number];
 
 /**
  * カテゴリごとのスペック項目。同じカテゴリの商品は同じ項目を埋めるので、比較表の列が揃う

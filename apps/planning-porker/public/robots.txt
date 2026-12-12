@@ -1,0 +1,15 @@
+User-Agent: Amazonbot
+User-Agent: Applebot-Extended
+User-Agent: Bytespider
+User-Agent: CCBot
+User-Agent: ClaudeBot
+User-Agent: Diffbot
+User-Agent: Google-Extended
+User-Agent: GPTBot
+User-Agent: omgili
+User-Agent: anthropic-ai
+User-Agent: Claude-Web
+Disallow: /
+
+User-Agent: *
+Allow: /

@@ -55,7 +55,7 @@ make apply   # plan で保存したものだけを適用する
 1. `config_apps.tf` の `apps` に足す（`trigger_uuid` は要らない）
 2. `terraform.tfvars` に Secret と Build variables の値を足す
 3. `make plan` → `make apply`。Worker が無ければ仮のスクリプトで作られ、トリガーが付く
-4. アプリの PR を `main` にマージすると Workers Builds が走る。vinext のときは、Terraform が作った Worker のこの最初のデプロイが失敗した（Void は未検証）
+4. アプリの PR を `main` にマージすると Workers Builds が走る
 5. 下の「最初のデプロイ（Void のアプリ）」を見る。以降は `main` への push で普通にデプロイされる
 
 ### 最初のデプロイ（Void のアプリ）
@@ -63,11 +63,6 @@ make apply   # plan で保存したものだけを適用する
 特別な手順は要らない。Build variables（`D1_DATABASE_ID`・`APP_HOSTNAME`）も今までと同じで、
 `main` にマージすれば Workers Builds が `npm run cf:build` → `npm run cf:deploy`（`void deploy`）を流す。
 
-- **既存の vinext の Worker を Void に移すとき**: `void.lock.json` が無くても、Workers Builds から既存の Worker に載る。
-  number-logic（#206）がこの形で `main` に入り、Workers Builds が成功して本番で動いた
-  （マージコミットの check-runs で `Workers Builds: number-logic` が success）。
-  Worker 名は `void.config.ts` の `cloudflare.name` を、既存の Worker 名に合わせておく。
-  D1 のマイグレーションは `void deploy` が当てる（記録の表は `d1_migrations` のままで、適用済みのものは再適用されない）
 - **Terraform で新しく作った Worker（仮のスクリプトが入っている）**: Void ではまだ試していない。
   vinext のアプリではここで衝突して止まった（下の節）。Void でも止まったら、
   ログの内容を確かめたうえで、人が手元から一度だけ `npm run cf:deploy` を流す

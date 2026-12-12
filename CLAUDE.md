@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Cloudflare Workers で動く Next.js アプリ群のモノレポ。アプリは `apps/<name>/` にあり、
+Cloudflare Workers で動く Void のアプリ群のモノレポ。アプリは `apps/<name>/` にあり、
 アプリ固有の約束は `apps/<name>/.claude/CLAUDE.md` や各 README に書いてある。
 
 このファイルには、どのアプリを触るときにも守ってほしい約束だけを書く。
@@ -41,8 +41,8 @@ Cloudflare Workers で動く Next.js アプリ群のモノレポ。アプリは 
     `cf:build` も CI も通るので、マージ後の Workers Builds で初めて分かる（kcalog で踏んだ）。共有したい値は書き写し、テストで揃える。
     **テストを Void の規約のディレクトリ（`src/routes`・`src/pages`・`src/middleware`・`src/crons`・`src/queues`・`src/email`）の下に置かない**。
     Void はそこの `.ts` などを拡張子を問わずルートやジョブとして本番の Worker に入れ、`/api/auth/all.test` のような URL まで生える
-    （lifelog・wifi-monitor で踏んだ。#226）。`src/server/route-files.test.ts` の見張りを各アプリに置く。
-    **better-auth の入口（`src/routes/api/auth/[...all].ts`）は Google からの戻り（`GET /api/auth/callback/google`）だけを通す**。
+    （lifelog・wifi-monitor で踏んだ。#226）。`src/routes` などを持つアプリには `src/server/route-files.test.ts` の見張りを置く。
+    **better-auth の HTTP の入口（`src/routes/api/auth/[...all].ts` を置くなら）は Google からの戻り（`GET /api/auth/callback/google`）だけを通す**。
     ほかの入口（get-session など）は外に出さない。ログインの開始とログアウトは `auth.api` を直接呼ぶ
   - `.node-version`（いまは 24.23.0）。Workers Builds は Root directory（`apps/<name>`）のこれで Node を選ぶ。
     無いと古い Node（22.16）でビルドされ、設定ファイルを読めずに落ちる（`@cloudflare/vite-plugin` 2.0 と
@@ -81,7 +81,7 @@ Worker の Secret と Workers Builds の設定は `terraform/` で管理する�
 
 - **Terraform で新しく作った Worker**（仮のスクリプトが入っている）の最初のデプロイは、Void ではまだ試していない。
   vinext では仮のスクリプトとの衝突で止まった。Void で止まったら、人が手元から一度だけ `npm run cf:deploy` を流す
-  （`terraform/README.md` の「最初のデプロイ」。本番へのデプロイなので、人の了承を取ってから行う）
+  （`terraform/README.md` の「最初のデプロイ（Void のアプリ）」。本番へのデプロイなので、人の了承を取ってから行う）
 - `void.lock.json` は Void が資源 ID を記録するファイルで、docs ではコミットする前提のため `.gitignore` に入れていない。
   この構成では ID を Build variables で渡すので何も記録されない見込みだが、増えたら実 ID が無いことを確かめてからコミットする
 

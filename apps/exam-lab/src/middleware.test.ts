@@ -67,14 +67,14 @@ describe("未ログイン", () => {
     }
   });
 
-  it("robots.txt・favicon・テーマのアイコンと /assets/ と better-auth の入口は通す", async () => {
+  it("robots.txt・favicon・テーマのアイコンと /assets/ と Google からの戻りは通す", async () => {
     for (const path of [
       "/robots.txt",
       "/favicon.ico",
       "/light.svg",
       "/dark.svg",
       "/assets/app.js",
-      "/api/auth/get-session",
+      "/api/auth/callback/google",
     ])
       expect((await run(path)).nextCalled).toBe(true);
   });

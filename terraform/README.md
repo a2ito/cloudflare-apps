@@ -3,16 +3,16 @@
 各アプリの Worker の定義を Terraform で管理する。コードのデプロイは今までどおり
 Workers Builds（main への push → `npm run cf:deploy`）が行い、Terraform は触らない。
 
-| 対象                                                                                                                     | 管理する場所                                                                        |
-| ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
-| Worker の Secret（`AUTH_SECRET` など）                                                                                   | **Terraform**（`cloudflare_workers_script`）                                        |
-| Workers Builds の設定（Build command・Deploy command・Root directory・watch paths・Build variables）                     | **Terraform**（`cloudflare_workers_build_trigger`）                                 |
-| workers.dev のサブドメインとプレビュー URL（無効にする）                                                                 | **Terraform**（`cloudflare_workers_script_subdomain`、公式 provider）               |
-| D1 データベース・R2 バケット・画像のカスタムドメイン（`config_apps.tf` の `d1_databases` / `r2_buckets` に載せたアプリ） | **Terraform**（公式 provider）                                                      |
-| コード・D1 の中身（マイグレーション）・assets・平文の変数（`vars`）・互換性設定・Worker のカスタムドメイン               | `apps/<name>/cloudflare.config.ts` / `void.config.ts`（デプロイのたびに反映される） |
-| 上に載せていないアプリの D1 / R2                                                                                         | 手作業か cloud-management の `cloudflare/`                                          |
-| 画像をキャッシュに乗せるルール（ゾーンに 1 つ）                                                                          | cloud-management の `cloudflare/`（`r2_buckets` に足したらホスト名を足す）          |
-| Google OAuth の設定、GitHub との接続、ビルドトークン                                                                     | ダッシュボード（手作業）                                                            |
+| 対象                                                                                                                     | 管理する場所                                                               |
+| ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Worker の Secret（`AUTH_SECRET` など）                                                                                   | **Terraform**（`cloudflare_workers_script`）                               |
+| Workers Builds の設定（Build command・Deploy command・Root directory・watch paths・Build variables）                     | **Terraform**（`cloudflare_workers_build_trigger`）                        |
+| workers.dev のサブドメインとプレビュー URL（無効にする）                                                                 | **Terraform**（`cloudflare_workers_script_subdomain`、公式 provider）      |
+| D1 データベース・R2 バケット・画像のカスタムドメイン（`config_apps.tf` の `d1_databases` / `r2_buckets` に載せたアプリ） | **Terraform**（公式 provider）                                             |
+| コード・D1 の中身（マイグレーション）・assets・平文の変数（`vars`）・互換性設定・Worker のカスタムドメイン               | `apps/<name>/void.config.ts`（デプロイのたびに反映される）                 |
+| 上に載せていないアプリの D1 / R2                                                                                         | 手作業か cloud-management の `cloudflare/`                                 |
+| 画像をキャッシュに乗せるルール（ゾーンに 1 つ）                                                                          | cloud-management の `cloudflare/`（`r2_buckets` に足したらホスト名を足す） |
+| Google OAuth の設定、GitHub との接続、ビルドトークン                                                                     | ダッシュボード（手作業）                                                   |
 
 provider は公式の `cloudflare/cloudflare` ではなく
 [`a2ito/cloudflare`](https://registry.terraform.io/providers/a2ito/cloudflare)。
@@ -55,19 +55,14 @@ make apply   # plan で保存したものだけを適用する
 1. `config_apps.tf` の `apps` に足す（`trigger_uuid` は要らない）
 2. `terraform.tfvars` に Secret と Build variables の値を足す
 3. `make plan` → `make apply`。Worker が無ければ仮のスクリプトで作られ、トリガーが付く
-4. アプリの PR を `main` にマージすると Workers Builds が走る。**vinext のアプリでは、Terraform が作った Worker のこの最初のデプロイは失敗する**（Void は未検証）
-5. Void のアプリは下の「最初のデプロイ（Void のアプリ）」を見る。vinext のアプリは最新の `main` を手元に取り、手元から一度だけ上書きする（下の「最初のデプロイ（vinext のアプリ）」）。以降は `main` への push で普通にデプロイされる
+4. アプリの PR を `main` にマージすると Workers Builds が走る
+5. 下の「最初のデプロイ（Void のアプリ）」を見る。以降は `main` への push で普通にデプロイされる
 
 ### 最初のデプロイ（Void のアプリ）
 
 特別な手順は要らない。Build variables（`D1_DATABASE_ID`・`APP_HOSTNAME`）も今までと同じで、
 `main` にマージすれば Workers Builds が `npm run cf:build` → `npm run cf:deploy`（`void deploy`）を流す。
 
-- **既存の vinext の Worker を Void に移すとき**: `void.lock.json` が無くても、Workers Builds から既存の Worker に載る。
-  number-logic（#206）がこの形で `main` に入り、Workers Builds が成功して本番で動いた
-  （マージコミットの check-runs で `Workers Builds: number-logic` が success）。
-  Worker 名は `void.config.ts` の `cloudflare.name` を、既存の Worker 名に合わせておく。
-  D1 のマイグレーションは `void deploy` が当てる（記録の表は `d1_migrations` のままで、適用済みのものは再適用されない）
 - **Terraform で新しく作った Worker（仮のスクリプトが入っている）**: Void ではまだ試していない。
   vinext のアプリではここで衝突して止まった（下の節）。Void でも止まったら、
   ログの内容を確かめたうえで、人が手元から一度だけ `npm run cf:deploy` を流す
@@ -78,7 +73,9 @@ make apply   # plan で保存したものだけを適用する
   この構成では ID を Build variables で渡し、`void.config.ts` が本番ビルドのときだけ読むので、
   ロックには何も記録されないはず。`git status` で `void.lock.json` が増えていたら、中身に実 ID が無いことを確かめてからコミットする
 
-### 最初のデプロイ（vinext のアプリ）
+### 最初のデプロイ（vinext のアプリ。参考）
+
+全アプリが Void に移ったので、いまは使わない。Void で仮のスクリプトとの衝突が起きたときの手がかりとして残す。
 
 Terraform が作った Worker には仮のスクリプトが入っている。cf はこれを「script API で更新された Worker」とみなし、
 CI（Workers Builds）では上書きせずに止まる（`Aborting the upload operation because of conflicts`）。
@@ -141,7 +138,7 @@ Google OAuth の設定は、ルートの CLAUDE.md の「ダッシュボード�
 - Secret を更新すると、Cloudflare は今のコードのまま新しいバージョンをデプロイする
 - Worker とトリガーには `prevent_destroy` を付けている。destroy すると本番の Worker が消え、
   トリガーを消すと main への push でデプロイされなくなる
-- **workers.dev はデプロイも書き込む。** デプロイのたびに `cloudflare.config.ts` の `workersDev` / `previewUrls`（Void は `void.config.ts` の `cloudflare.workers_dev` / `preview_urls`）が反映される。
+- **workers.dev はデプロイも書き込む。** デプロイのたびに `void.config.ts` の `cloudflare.workers_dev` / `preview_urls` が反映される。
   Terraform はそれらと同じ `false` にしている。`true` にすると、デプロイのたびに無効へ戻り plan に差分が出続ける
 - 平文の変数を足す・`compatibilityDate` を変えるといった変更は、これまでどおりアプリの
-  `cloudflare.config.ts`（Void は `void.config.ts`）で行う。Terraform には書けない（書くと plan で止まる）
+  `void.config.ts` で行う。Terraform には書けない（書くと plan で止まる）

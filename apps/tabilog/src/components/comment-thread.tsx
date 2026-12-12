@@ -1,12 +1,10 @@
-"use client";
-
+import { action } from "@void/react";
 import { useState } from "react";
-import { deleteCommentAction } from "@/app/actions/comments";
-import type { CommentWithAuthor } from "@/db/queries";
 import { buildThreads } from "@/lib/comments";
 import { formatTimestamp } from "@/lib/datetime";
+import type { CommentView } from "@/lib/trip-view";
 import { CommentForm } from "./comment-form";
-import { ConfirmForm, DangerButton } from "./ui";
+import { ActionButton } from "./ui";
 
 function Avatar({ name, image }: { name: string; image: string | null }) {
   if (image)
@@ -19,16 +17,18 @@ function Avatar({ name, image }: { name: string; image: string | null }) {
 }
 
 function CommentBody({
+  tripId,
+  entryId,
   comment,
-  currentUserId,
 }: {
-  comment: CommentWithAuthor;
-  currentUserId: number;
+  tripId: number;
+  entryId: number;
+  comment: CommentView;
 }) {
-  const name = comment.author.name ?? comment.author.email;
+  const name = comment.authorName;
   return (
     <div className="flex gap-2">
-      <Avatar name={name} image={comment.author.image} />
+      <Avatar name={name} image={comment.authorImage} />
       <div className="min-w-0 flex-1 space-y-1">
         <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-zinc-500">
           <span className="font-medium text-zinc-700 dark:text-zinc-300">
@@ -41,14 +41,19 @@ function CommentBody({
         <p className="whitespace-pre-wrap text-sm text-zinc-800 dark:text-zinc-200">
           {comment.body}
         </p>
-        {comment.authorId === currentUserId && (
-          <ConfirmForm
-            action={deleteCommentAction}
-            message="このコメントを削除しますか？（返信も消えます）"
+        {comment.isMine && (
+          <ActionButton
+            variant="danger"
+            confirmMessage="このコメントを削除しますか？（返信も消えます）"
+            run={() =>
+              action("/trips/[id]/entries/[entryId]?deleteComment", {
+                params: { id: String(tripId), entryId: String(entryId) },
+                data: { commentId: comment.id },
+              })
+            }
           >
-            <input type="hidden" name="id" value={comment.id} />
-            <DangerButton>削除</DangerButton>
-          </ConfirmForm>
+            削除
+          </ActionButton>
         )}
       </div>
     </div>
@@ -56,13 +61,13 @@ function CommentBody({
 }
 
 export function CommentThreads({
+  tripId,
   entryId,
   comments,
-  currentUserId,
 }: {
+  tripId: number;
   entryId: number;
-  comments: CommentWithAuthor[];
-  currentUserId: number;
+  comments: CommentView[];
 }) {
   const threads = buildThreads(comments);
   const [replyTo, setReplyTo] = useState<number | null>(null);
@@ -78,15 +83,20 @@ export function CommentThreads({
           key={thread.comment.id}
           className="space-y-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800"
         >
-          <CommentBody comment={thread.comment} currentUserId={currentUserId} />
+          <CommentBody
+            tripId={tripId}
+            entryId={entryId}
+            comment={thread.comment}
+          />
 
           {thread.replies.length > 0 && (
             <div className="space-y-3 border-l-2 border-zinc-200 pl-3 dark:border-zinc-800">
               {thread.replies.map((reply) => (
                 <CommentBody
                   key={reply.id}
+                  tripId={tripId}
+                  entryId={entryId}
                   comment={reply}
-                  currentUserId={currentUserId}
                 />
               ))}
             </div>
@@ -95,6 +105,7 @@ export function CommentThreads({
           {replyTo === thread.comment.id ? (
             <div className="space-y-2 border-l-2 border-sky-300 pl-3 dark:border-sky-700">
               <CommentForm
+                tripId={tripId}
                 entryId={entryId}
                 parentId={thread.comment.id}
                 placeholder="返信を書く…"
@@ -121,7 +132,7 @@ export function CommentThreads({
       ))}
 
       <div className="border-t border-zinc-200 pt-4 dark:border-zinc-800">
-        <CommentForm entryId={entryId} />
+        <CommentForm tripId={tripId} entryId={entryId} />
       </div>
     </div>
   );

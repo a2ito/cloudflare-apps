@@ -33,6 +33,9 @@ Cloudflare Workers で動く Next.js アプリ群のモノレポ。アプリは 
     （直下の `CLAUDE.md` は Next.js が生成するため `.gitignore` で無視している）
   - `vite.config.ts` と `cloudflare.config.ts`。実 ID と公開ホスト名はコミットせず、本番ビルドで
     Build variables から読む（ルート README の「cloudflare.config.ts」）
+  - `.node-version`（いまは 24.23.0）。Workers Builds は Root directory（`apps/<name>`）のこれで Node を選ぶ。
+    無いと古い Node（22.16）でビルドされ、`cloudflare.config.ts` を読めずに落ちる（`@cloudflare/vite-plugin` 2.0 と
+    `cf` 1.0 は TypeScript の設定を Node の型の除去で読むため）。CI は Node 26 なので、この失敗は CI では見つからない
   - scripts の `cf:build` / `cf:deploy`。環境変数を読むなら `cf:check-env` も置き、両方の先頭で流す。
     **D1 を使うなら `cf:deploy` に `db:migrate:remote` を含める**
 - ルート README のアプリ一覧に行を足す

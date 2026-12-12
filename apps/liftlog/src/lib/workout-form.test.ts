@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { formData } from "@/test/d1";
 import {
   isWeight,
   parseWorkoutSets,
   repsField,
   weightField,
 } from "./workout-form";
+
+/** 画面が送る本文の形（欄名 → 文字列）。undefined の欄は含めない */
+function fields(record: Record<string, string | number | undefined>) {
+  return Object.fromEntries(
+    Object.entries(record)
+      .filter(([, value]) => value !== undefined)
+      .map(([key, value]) => [key, String(value)]),
+  );
+}
 
 const planned = [
   { id: 1, name: "ベンチプレス", targetSets: 2 },
@@ -14,7 +22,7 @@ const planned = [
 
 describe("parseWorkoutSets", () => {
   it("種目ごとにセットを読む。回数が空のセットと種目は飛ばす", () => {
-    const fd = formData({
+    const fd = fields({
       [weightField(1, 1)]: "60",
       [repsField(1, 1)]: "10",
       [weightField(1, 2)]: "60",
@@ -31,7 +39,7 @@ describe("parseWorkoutSets", () => {
   });
 
   it("重量が空なら 0kg（自重）として読む", () => {
-    const fd = formData({ [repsField(2, 1)]: "8" });
+    const fd = fields({ [repsField(2, 1)]: "8" });
     expect(parseWorkoutSets(fd, planned)).toEqual({
       ok: true,
       entries: [
@@ -41,7 +49,7 @@ describe("parseWorkoutSets", () => {
   });
 
   it("予定に無い種目・セット番号の欄は読まない", () => {
-    const fd = formData({
+    const fd = fields({
       [repsField(1, 1)]: "10",
       [repsField(1, 3)]: "10",
       [repsField(9, 1)]: "10",
@@ -53,7 +61,7 @@ describe("parseWorkoutSets", () => {
   });
 
   it("1 セットも無ければエラー", () => {
-    expect(parseWorkoutSets(formData({}), planned)).toEqual({
+    expect(parseWorkoutSets(fields({}), planned)).toEqual({
       ok: false,
       error: "1 セット以上入力してください",
     });
@@ -76,8 +84,8 @@ describe("parseWorkoutSets", () => {
       { [repsField(2, 1)]: "5", [weightField(2, 1)]: "-5" },
       "懸垂 の 1 セット目: 重量は 0〜500kg を 0.25kg 刻みで入力してください",
     ],
-  ])("不正な値 %o はエラー", (fields, error) => {
-    expect(parseWorkoutSets(formData(fields), planned)).toEqual({
+  ])("不正な値 %o はエラー", (input, error) => {
+    expect(parseWorkoutSets(fields(input), planned)).toEqual({
       ok: false,
       error,
     });

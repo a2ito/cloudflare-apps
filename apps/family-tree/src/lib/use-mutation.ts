@@ -1,4 +1,4 @@
-import { type ActionResult, useRouter } from "@void/react";
+import { type ActionResult, isVoidActionError, useRouter } from "@void/react";
 import { useState } from "react";
 import {
   type ActionDone,
@@ -18,6 +18,15 @@ export function formValues(form: HTMLFormElement): ActionData {
 }
 
 const NETWORK_ERROR = "通信に失敗しました。もう一度お試しください";
+const SIGNED_OUT =
+  "ログインが切れました。ページを読み込み直して、ログインし直してください";
+
+/** 投げられた失敗を、画面に出す文言にする。401 だけはログインし直しを促す */
+export function errorMessage(error: unknown): string {
+  return isVoidActionError(error) && error.status === 401
+    ? SIGNED_OUT
+    : NETWORK_ERROR;
+}
 
 /**
  * ページのアクション（`action()`）を呼ぶフォーム・ボタン用の状態。
@@ -50,7 +59,7 @@ export function useMutation<T extends ActionDone | undefined>(
       onDone?.(done);
     } catch (error) {
       console.error(error);
-      setState({ error: NETWORK_ERROR });
+      setState({ error: errorMessage(error) });
     } finally {
       setPending(false);
     }

@@ -6,7 +6,7 @@ import * as schema from "@/db/schema";
 
 /**
  * テスト用に本物の D1 / R2（Miniflare 上の workerd）を立てる。
- * drizzle/ 配下のマイグレーション SQL をそのまま適用するので本番とスキーマがずれない。
+ * src/db/migrations/ 配下のマイグレーション SQL をそのまま適用するので本番とスキーマがずれない。
  */
 export async function createTestEnv(opts: { upTo?: string } = {}) {
   // Miniflare 5 は wrangler 設定風の新スキーマになったため、簡潔な v4 形式から変換して渡す
@@ -34,7 +34,7 @@ export async function createTestEnv(opts: { upTo?: string } = {}) {
     d1,
     /** 指定したマイグレーションを追加で適用する */
     async applyMigration(prefix: string) {
-      const dir = join(process.cwd(), "drizzle");
+      const dir = join(process.cwd(), "src", "db", "migrations");
       const file = readdirSync(dir).find(
         (f) => f.startsWith(prefix) && f.endsWith(".sql"),
       );
@@ -68,7 +68,7 @@ export async function createTestEnv(opts: { upTo?: string } = {}) {
 export type TestEnv = Awaited<ReturnType<typeof createTestEnv>>;
 
 async function applyMigrations(d1: D1Database, upTo?: string): Promise<void> {
-  const dir = join(process.cwd(), "drizzle");
+  const dir = join(process.cwd(), "src", "db", "migrations");
   let files = readdirSync(dir)
     .filter((f) => f.endsWith(".sql"))
     .sort();

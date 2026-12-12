@@ -24,11 +24,14 @@ describe("parseForm", () => {
     expect(result).toEqual({ ok: false, error: "name: 必須です" });
   });
 
-  it("Next.js が付与する $ACTION_ 系フィールドは無視する", () => {
+  it("ファイル（画像）はそのまま値として渡す", () => {
     const fd = formData({ name: "卵", id: "1" });
-    fd.append("$ACTION_ID_abc", "x");
+    const image = new File([new Uint8Array(4)], "a.jpg", {
+      type: "image/jpeg",
+    });
+    fd.append("image", image);
     const result = parseForm(
-      z.object({ name: z.string(), id: idFromForm }).strict(),
+      z.object({ name: z.string(), id: idFromForm, image: z.instanceof(File) }),
       fd,
     );
     expect(result.ok).toBe(true);

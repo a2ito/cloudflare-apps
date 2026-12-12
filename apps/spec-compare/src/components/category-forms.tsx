@@ -1,27 +1,39 @@
-"use client";
-
-import { useActionState } from "react";
-import {
-  createCategory,
-  deleteCategory,
-  renameCategory,
-  setDefaultCostField,
-  setScoreWeights,
-} from "@/app/actions/categories";
-import type { Category, SpecField } from "@/db/schema";
 import { costLabel, isCostField, isRankable } from "@/lib/compare";
-import { initialActionState } from "@/lib/form";
+import type { FieldKind } from "@/lib/field-kinds";
 import { PRESETS } from "@/lib/presets";
-import { Field, FormMessage, inputClass, SubmitButton } from "./ui";
+import {
+  ActionForm,
+  ConfirmForm,
+  DangerButton,
+  Field,
+  FormMessage,
+  inputClass,
+  SubmitButton,
+} from "./ui";
 
+/** 設定画面が受け取るカテゴリ。画面に要る列だけ */
+export type CategoryView = {
+  id: number;
+  name: string;
+  defaultCostFieldId: number | null;
+  priceScoreWeight: number;
+};
+
+/** 設定画面が受け取るスペック項目。画面に要る列だけ */
+export type SettingsField = {
+  id: number;
+  name: string;
+  unit: string | null;
+  kind: FieldKind;
+  better: "higher" | "lower" | "none";
+  scoreWeight: number;
+};
+
+/** カテゴリを作って、その比較表へ移る（ホームの画面。アクションは / の createCategory） */
 export function CreateCategoryForm() {
-  const [state, formAction] = useActionState(
-    createCategory,
-    initialActionState,
-  );
   return (
-    <form action={formAction} className="space-y-3">
-      <FormMessage state={state} />
+    <ActionForm url="/?createCategory" messages="manual" className="space-y-3">
+      <FormMessage />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="カテゴリ名">
           <input
@@ -47,17 +59,19 @@ export function CreateCategoryForm() {
         </Field>
       </div>
       <SubmitButton pendingText="作成中…">カテゴリを作る</SubmitButton>
-    </form>
+    </ActionForm>
   );
 }
 
-export function RenameCategoryForm({ category }: { category: Category }) {
-  const [state, formAction] = useActionState(
-    renameCategory,
-    initialActionState,
-  );
+export function RenameCategoryForm({ category }: { category: CategoryView }) {
   return (
-    <form action={formAction} className="space-y-2">
+    <ActionForm
+      url="/categories/[id]/settings?renameCategory"
+      params={{ id: String(category.id) }}
+      success="変更しました"
+      messages="manual"
+      className="space-y-2"
+    >
       <input type="hidden" name="id" value={category.id} />
       <div className="flex gap-2">
         <input
@@ -70,38 +84,24 @@ export function RenameCategoryForm({ category }: { category: Category }) {
         />
         <SubmitButton pendingText="…">変更</SubmitButton>
       </div>
-      <FormMessage state={state} />
-    </form>
+      <FormMessage />
+    </ActionForm>
   );
 }
 
-export function DeleteCategoryForm({ category }: { category: Category }) {
-  const [state, formAction] = useActionState(
-    deleteCategory,
-    initialActionState,
-  );
+export function DeleteCategoryForm({ category }: { category: CategoryView }) {
   return (
-    <form
-      action={formAction}
+    <ConfirmForm
+      url="/categories/[id]/settings?deleteCategory"
+      params={{ id: String(category.id) }}
+      message={`「${category.name}」を削除しますか？\nスペック項目も一緒に消えます。`}
+      messages="manual"
       className="space-y-2"
-      onSubmit={(e) => {
-        if (
-          !window.confirm(
-            `「${category.name}」を削除しますか？\nスペック項目も一緒に消えます。`,
-          )
-        )
-          e.preventDefault();
-      }}
     >
       <input type="hidden" name="id" value={category.id} />
-      <FormMessage state={state} />
-      <button
-        type="submit"
-        className="inline-flex items-center rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950"
-      >
-        カテゴリを削除
-      </button>
-    </form>
+      <FormMessage />
+      <DangerButton>カテゴリを削除</DangerButton>
+    </ConfirmForm>
   );
 }
 
@@ -110,13 +110,9 @@ export function DefaultCostForm({
   category,
   fields,
 }: {
-  category: Category;
-  fields: readonly SpecField[];
+  category: CategoryView;
+  fields: readonly SettingsField[];
 }) {
-  const [state, formAction] = useActionState(
-    setDefaultCostField,
-    initialActionState,
-  );
   const costFields = fields.filter(isCostField);
   if (costFields.length === 0)
     return (
@@ -125,7 +121,13 @@ export function DefaultCostForm({
       </p>
     );
   return (
-    <form action={formAction} className="space-y-2">
+    <ActionForm
+      url="/categories/[id]/settings?setDefaultCostField"
+      params={{ id: String(category.id) }}
+      success="変更しました"
+      messages="manual"
+      className="space-y-2"
+    >
       <input type="hidden" name="id" value={category.id} />
       <div className="flex gap-2">
         <select
@@ -143,8 +145,8 @@ export function DefaultCostForm({
         </select>
         <SubmitButton pendingText="…">変更</SubmitButton>
       </div>
-      <FormMessage state={state} />
-    </form>
+      <FormMessage />
+    </ActionForm>
   );
 }
 
@@ -153,13 +155,9 @@ export function ScoreWeightsForm({
   category,
   fields,
 }: {
-  category: Category;
-  fields: readonly SpecField[];
+  category: CategoryView;
+  fields: readonly SettingsField[];
 }) {
-  const [state, formAction] = useActionState(
-    setScoreWeights,
-    initialActionState,
-  );
   const rows = [
     { name: "w_price", label: "最安値", weight: category.priceScoreWeight },
     ...fields.filter(isRankable).map((f) => ({
@@ -169,7 +167,13 @@ export function ScoreWeightsForm({
     })),
   ];
   return (
-    <form action={formAction} className="space-y-3">
+    <ActionForm
+      url="/categories/[id]/settings?setScoreWeights"
+      params={{ id: String(category.id) }}
+      success="変更しました"
+      messages="manual"
+      className="space-y-3"
+    >
       <input type="hidden" name="id" value={category.id} />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {rows.map((r) => (
@@ -191,7 +195,7 @@ export function ScoreWeightsForm({
         ))}
       </div>
       <SubmitButton pendingText="…">変更</SubmitButton>
-      <FormMessage state={state} />
-    </form>
+      <FormMessage />
+    </ActionForm>
   );
 }

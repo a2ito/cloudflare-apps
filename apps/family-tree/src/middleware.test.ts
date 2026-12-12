@@ -60,11 +60,11 @@ describe("未ログイン", () => {
     expect((result as Response).status).toBe(401);
   });
 
-  it("robots.txt と /assets/ と better-auth の入口は通す", async () => {
+  it("robots.txt と /assets/ と Google からの戻りは通す", async () => {
     for (const path of [
       "/robots.txt",
       "/assets/app.js",
-      "/api/auth/get-session",
+      "/api/auth/callback/google",
     ])
       expect((await run(path)).nextCalled).toBe(true);
   });

@@ -6,7 +6,6 @@ describe("isUnguarded", () => {
     "/robots.txt",
     "/assets/pages-client-abc.js",
     "/api/auth/callback/google",
-    "/api/auth/sign-in/social",
     "/api/login/google",
     "/api/logout",
     "/__void/ready",
@@ -18,6 +17,9 @@ describe("isUnguarded", () => {
     "/api",
     "/api/meals",
     "/api/authx",
+    // better-auth のほかの入口は外に出さない（get-session は持ち主の id を返す）
+    "/api/auth/get-session",
+    "/api/auth/sign-in/social",
     "/api/logoutx",
     "/assetsX/a.js",
     "/robots.txt/x",

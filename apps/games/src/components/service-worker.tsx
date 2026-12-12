@@ -10,7 +10,7 @@ export function ServiceWorkerRegistrar() {
     // 開発中はビルドのたびに中身が変わるのに、チャンクの URL は使い回される。
     // キャッシュから古い JS が返ると編集が画面に反映されなくなるため、
     // 本番でだけ登録し、開発中は残っている登録とキャッシュを消しておく。
-    if (process.env.NODE_ENV !== "production") {
+    if (!import.meta.env.PROD) {
       void navigator.serviceWorker.getRegistrations().then((regs) => {
         for (const reg of regs) void reg.unregister();
       });

@@ -1,55 +1,39 @@
 # dependencies
 /node_modules
-/.pnp
-.pnp.*
 
 # testing
 /coverage
 
-# next.js
-/.next/
-/out/
-
 # production
-/build
+/dist/
 
 # misc
 .DS_Store
 *.pem
+*.tsbuildinfo
 
 # debug
 npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.pnpm-debug.log*
 
-# env files
+# env files（Void は .env しか読まない。雛形は置けないので、キーは src/env.ts を見る）
 .env*
-!.env.example
 
-# typescript
-*.tsbuildinfo
-next-env.d.ts
-
-# vinext / cf（ビルド出力、生成した型、ローカルの模擬 D1 などの状態）
-/dist/
-.vinext/
+# Void（ビルド出力、生成した型、ローカルの状態。.void-wrangler.jsonc はアカウント ID を含む）
 .cloudflare/
+.void/
+.void-wrangler.jsonc
 
-# ローカルの secret（雛形のみ共有する）
-.dev.vars*
-!.dev.vars.example
-
-# 旧 OpenNext / wrangler の生成物（手元に残っていても拾わない）
+# 旧構成（vinext / wrangler）の生成物と、手元に残っていても拾わない設定
 /.open-next
-.wrangler
+.vinext/
 wrangler.jsonc
 cloudflare-env.d.ts
+.wrangler
+.dev.vars*
 
-# Next.js が自動生成する AI エージェント向けルール
+# 旧 Next.js が自動生成していた AI エージェント向けルール（手で書いた約束は .claude/CLAUDE.md に置く）
 AGENTS.md
 CLAUDE.md
-# 手で書いたエージェント向けの約束は共有する（自動生成と場所を分けている）
 !.claude/CLAUDE.md
 # 手元だけの設定は共有しない
 .claude/settings.local.json

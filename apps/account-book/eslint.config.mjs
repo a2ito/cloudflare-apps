@@ -1,25 +1,25 @@
-import nextCoreWebVitals from "eslint-config-next/core-web-vitals";
-import nextTypeScript from "eslint-config-next/typescript";
+import { defineConfig, globalIgnores } from "eslint/config";
+import nextVitals from "eslint-config-next/core-web-vitals";
+import nextTs from "eslint-config-next/typescript";
 
-const eslintConfig = [
-  // next lint が暗黙に除外していたビルド成果物を明示的に除外する
-  {
-    ignores: [
-      ".next/**",
-      ".cloudflare/**",
-      ".vinext/**",
-      "dist/**",
-    ],
-  },
-  ...nextCoreWebVitals,
-  ...nextTypeScript,
+// lint は旧構成の eslint-config-next のまま使う（typescript-eslint を直接入れると TypeScript 7 と peer が合わない）。
+// Next.js 固有の規則（next/link など）は、Void のページには当たらない。
+export default defineConfig([
+  globalIgnores([
+    ".next/**",
+    ".cloudflare/**",
+    ".vinext/**",
+    ".void/**",
+    "dist/**",
+    "next-env.d.ts",
+  ]),
+  ...nextVitals,
+  ...nextTs,
   {
     rules: {
-      // eslint-config-next 16 で追加されたルール。既存コードが引っかかるため
-      // 依存更新では警告に留め、コード側の対応は別途行う
+      // eslint-config-next 16 で追加されたルール。既存のコード（取得関数を effect から呼ぶ）が引っかかるため、
+      // 旧構成と同じく警告に留める
       "react-hooks/set-state-in-effect": "warn",
     },
   },
-];
-
-export default eslintConfig;
+]);

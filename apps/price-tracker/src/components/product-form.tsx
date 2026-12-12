@@ -1,29 +1,32 @@
-"use client";
-
-import { useActionState } from "react";
+import { action } from "@void/react";
 import type { Category, Product } from "@/db/schema";
 import { UNITS } from "@/db/schema";
-import { initialActionState, type ActionState } from "@/lib/form";
 import { imageUrl } from "@/lib/image-url";
 import { PRODUCT_IMAGE } from "@/lib/image-shrink";
+import type { SendAction } from "@/lib/use-action";
 import { ImageInput } from "./image-input";
 import { VariantFields } from "./variant-form";
-import { Field, FormMessage, inputClass, LinkButton, SubmitButton } from "./ui";
+import { ActionForm, Field, inputClass, LinkButton, SubmitButton } from "./ui";
 
 type Props = {
-  action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
-  categories: Category[];
+  categories: Pick<Category, "id" | "name">[];
   makers: string[];
   product?: Product;
 };
 
-export function ProductForm({ action, categories, makers, product }: Props) {
-  const [state, formAction] = useActionState(action, initialActionState);
+export function ProductForm({ categories, makers, product }: Props) {
+  // 登録も編集も成功すると商品ページへ移る（サーバのアクションがリダイレクトを返す）
+  const send: SendAction = (data) =>
+    product
+      ? action("/products/[id]/edit", {
+          params: { id: String(product.id) },
+          data,
+        })
+      : action("/products/new", { data });
 
   return (
-    <form action={formAction} className="space-y-5">
+    <ActionForm send={send} className="space-y-5">
       {product && <input type="hidden" name="id" value={product.id} />}
-      <FormMessage state={state} />
 
       <Field label="商品名">
         <input
@@ -177,6 +180,6 @@ export function ProductForm({ action, categories, makers, product }: Props) {
           キャンセル
         </LinkButton>
       </div>
-    </form>
+    </ActionForm>
   );
 }

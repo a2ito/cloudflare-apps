@@ -31,7 +31,7 @@ src/
 ├─ db/           schema.ts・queries.ts・migrations/（drizzle-kit の出力）
 ├─ components/   クライアントコンポーネント
 └─ lib/          入力の検証（room-input）、参加者名の置き場所（stored-name）など
-public/          robots.txt（AI クローラを断る）、_headers、.assetsignore
+public/          robots.txt（AI クローラを断る）、_headers
 ```
 
 ## セットアップ

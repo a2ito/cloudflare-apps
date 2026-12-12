@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
-    "target": "ES2022",
-    "lib": ["dom", "dom.iterable", "ES2022"],
+    "target": "es2024",
+    "lib": ["dom", "dom.iterable", "esnext"],
     "allowJs": true,
     "skipLibCheck": true,
     "strict": true,
@@ -12,23 +12,19 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "jsx": "react-jsx",
-    "incremental": true,
-    "plugins": [
-      {
-        "name": "next"
-      }
-    ],
     "paths": {
       "@/*": ["./src/*"]
     },
-    "types": ["node"]
+    "types": ["node", "vite/client", "@cloudflare/workers-types"]
   },
   "include": [
-    "next-env.d.ts",
-    "**/*.ts",
-    "**/*.tsx",
-    ".next/types/**/*.ts",
-    ".cloudflare/types/**/*.ts"
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "void.config.ts",
+    "vite.config.ts",
+    ".void/routes.d.ts",
+    ".void/db.d.ts",
+    ".void/bindings.d.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }

@@ -1,33 +1,6 @@
-import { redirect } from "next/navigation";
-import { getSessionUser, signInWithGoogle } from "@/lib/auth";
+import type { Props } from "./login.server";
 
-/** better-auth が errorCallbackURL に付けて返すエラーコード */
-const ERROR_MESSAGES: Record<string, string> = {
-  // 許可リストに無い（databaseHooks.user.create.before が弾いた）
-  unable_to_create_user: "このアカウントにはログインが許可されていません",
-  // Google の同意画面でキャンセルした
-  access_denied: "ログインがキャンセルされました",
-  // Google のアカウントがメール確認済みでない
-  email_not_verified:
-    "メールアドレスが確認されていない Google アカウントではログインできません",
-  // state Cookie が無い・一致しない（期限切れ、別タブでやり直したなど）
-  state_mismatch: "ログインの有効期限が切れました。もう一度お試しください",
-  state_not_found: "ログインの有効期限が切れました。もう一度お試しください",
-  // Google からの戻りの形が不正（URL を手で開いたなど）
-  invalid_callback_request:
-    "ログインの手順が正しくありません。もう一度お試しください",
-  Default: "ログインに失敗しました。もう一度お試しください",
-};
-
-export default async function LoginPage({ searchParams }: PageProps<"/login">) {
-  if (await getSessionUser()) redirect("/");
-
-  const { error } = await searchParams;
-  const errorKey = typeof error === "string" ? error : undefined;
-  const message = errorKey
-    ? (ERROR_MESSAGES[errorKey] ?? ERROR_MESSAGES.Default)
-    : null;
-
+export default function LoginPage({ message }: Props) {
   return (
     <div className="mx-auto mt-16 max-w-sm space-y-6 rounded-lg border border-zinc-200 bg-white p-8 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
       <div className="space-y-1">
@@ -44,12 +17,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           {message}
         </p>
       )}
-      <form
-        action={async () => {
-          "use server";
-          await signInWithGoogle();
-        }}
-      >
+      {/* Google の認可画面へ外部リダイレクトするので、Void のフォームではなく素の form で送る */}
+      <form method="post" action="/api/login/google">
         <button
           type="submit"
           className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-800 shadow-sm hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"

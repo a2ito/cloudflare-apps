@@ -85,8 +85,8 @@ const edgeTypes = { family: FamilyEdge };
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 /**
- * OS のダークモード設定。React Flow の colorMode="system" は SSR で light と決めたまま
- * ハイドレーション後に切り替わらないため、自前で読んで渡す
+ * OS のダークモード設定。React Flow の system 追従（v12 の colorMode="system"）は SSR で light と決めたまま
+ * ハイドレーション後に切り替わらないため、自前で読んで forceColorMode に渡す
  */
 function usePrefersDark(): boolean {
   return useSyncExternalStore(
@@ -100,7 +100,8 @@ function usePrefersDark(): boolean {
   );
 }
 
-const FIT_VIEW_OPTIONS = { padding: 0.2, maxZoom: 1.2, duration: 300 };
+// @xyflow/react v13 から padding の数値はピクセル扱い。v12 の 0.2 に当たる割合（約 8.3%）を単位付きで渡す
+const FIT_VIEW_OPTIONS = { padding: "8%", maxZoom: 1.2, duration: 300 } as const;
 
 type FamilyGraphProps = {
   persons: Person[];
@@ -200,7 +201,7 @@ function Graph({
       onNodesChange={onNodesChange}
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
-      colorMode={prefersDark ? "dark" : "light"}
+      forceColorMode={prefersDark ? "dark" : "light"}
       fitView
       fitViewOptions={FIT_VIEW_OPTIONS}
       minZoom={0.1}

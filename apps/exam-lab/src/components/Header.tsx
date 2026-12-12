@@ -1,15 +1,11 @@
-"use client";
-
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { signOutToTop } from "@/app/actions";
+import { Link, useRouter } from "@void/react";
 import { ThemeToggle } from "./ThemeToggle";
 
 export function Header() {
-  const pathname = usePathname();
+  const { path } = useRouter();
 
   // Hide header on homepage (login page)
-  if (pathname === "/") {
+  if (path === "/") {
     return <div className="header-hidden" />;
   }
 
@@ -48,7 +44,8 @@ export function Header() {
             カテゴリ管理
           </Link>
           <ThemeToggle />
-          <form action={signOutToTop}>
+          {/* Cookie を消してリダイレクトさせたいので、Void のフォームではなく素の form で送る */}
+          <form method="post" action="/api/logout">
             <button
               type="submit"
               className="text-sm text-zinc-600 hover:text-zinc-900 transition dark:text-zinc-400 dark:hover:text-zinc-200 light:text-zinc-600 light:hover:text-zinc-900"

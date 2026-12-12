@@ -200,7 +200,7 @@ function Graph({
       onNodesChange={onNodesChange}
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
-      colorMode={prefersDark ? "dark" : "light"}
+      forceColorMode={prefersDark ? "dark" : "light"}
       fitView
       fitViewOptions={FIT_VIEW_OPTIONS}
       minZoom={0.1}

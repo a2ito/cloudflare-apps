@@ -13,3 +13,10 @@ export type Shell = {
   backToHome: string;
   tools: { slug: string; name: string; description: string }[];
 };
+
+declare module "void" {
+  interface CloudContextVariables {
+    /** ミドルウェアが載せ、layout が useShared() で読む。/[lang]/... のときだけ入る */
+    shared: { shell: Shell } | undefined;
+  }
+}

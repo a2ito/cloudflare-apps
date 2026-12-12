@@ -49,13 +49,17 @@ npm run lint && npm run format && npm run typecheck && npm test && npm run build
 
 ## Void の約束
 
-- 画面は `src/pages/[lang]/...`（`.server.ts` の loader が枠の文言と道具の一覧を作り、`.tsx` が描く）。
-  知らない言語は loader が 404 にする。`.tsx` から `@/server/*` の値を import しない（型は可）
+- 画面は `src/pages/[lang]/...`。枠（サイドバー・ヘッダ・head）は `src/pages/[lang]/layout.tsx` に置き、
+  文言と道具の一覧は `src/middleware/shell.ts` が shared に載せる（layout は loader の props を受け取れず、
+  `useShared()` だけを読める）。枠をページの中に置くと遷移のたびに作り直され、サイドバーの開閉やテーマが戻る。
+  知らない言語は loader が 404 にする。shared に載せるのは表示に要るものだけ（HTML に入る）。`.tsx` から `@/server/*` の値を import しない（型は可）
 - **`src/pages/`・`src/routes/`・`src/middleware/` にテストを置かない**（すべて画面・ルートとして読まれる）。
   テストは `src/` 直下か `src/lib/`・`src/server/`・`src/i18n/` に置く
 - **`/` の 307（言語の振り分け）は `src/middleware/locale.ts`**。Cloudflare Access など外側の保護は無い
 - **`src/middleware/static-files.ts` は消さない**。`[lang]` が `/robots.txt` や `/favicon.ico` に当たり、
   404 になると Void が `public/` を探さないため、ページへ渡す前に静的ファイルを返している
+- `npm run build` の後に `npm run check:preview`（`scripts/check-preview.mjs`）で、`/robots.txt`・`/sitemap.xml`・
+  `/favicon.ico` が 200 になることを確かめられる（Void の更新で static-files の前提が崩れても気づくため）。CI には入れていない
 - `void.config.ts` はアプリのフォルダの外を import しない（`void deploy` がアプリのフォルダだけを写して読む。
   `src/server/void-config.test.ts` が見張る）。`typedRoutes` は使わない（先頭が動的な言語のため）
 - ホスト名は `void.config.ts` に直書き。Build variables・secret は無い。

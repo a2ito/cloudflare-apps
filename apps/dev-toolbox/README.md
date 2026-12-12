@@ -62,12 +62,14 @@ src/
 ├─ pages/
 │  ├─ layout.tsx              # 全ページ共通の枠（globals.css）
 │  └─ [lang]/
+│     ├─ layout.tsx                      # 枠（サイドバー・ヘッダ）
 │     ├─ index.tsx / .server.ts          # トップ（道具の一覧）
 │     └─ tools/<slug>.tsx / .server.ts   # 道具ごとのページ
 ├─ routes/
 │  ├─ api/ogp-check.ts        # OGP チェッカーの取得先
 │  └─ sitemap.xml.ts
 ├─ middleware/
+│  ├─ shell.ts                # 枠のデータを shared に載せる
 │  ├─ locale.ts               # "/" を /ja か /en へ 307
 │  └─ static-files.ts         # /robots.txt などを [lang] より先に返す
 ├─ components/                # admin/（枠）と tools/（道具）

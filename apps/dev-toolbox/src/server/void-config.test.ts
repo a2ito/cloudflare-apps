@@ -37,7 +37,7 @@ describe("robots.txt", () => {
     expect(robots).toContain("Disallow: /\n\nUser-Agent: *\nAllow: /");
   });
 
-  it("サイトマップの場所を示す", () => {
-    expect(robots).toContain("Sitemap: /sitemap.xml");
+  it("サイトマップの場所を絶対 URL で示す（仕様上、絶対 URL が要る）", () => {
+    expect(robots).toContain("Sitemap: https://toolbox.a2ito.work/sitemap.xml");
   });
 });

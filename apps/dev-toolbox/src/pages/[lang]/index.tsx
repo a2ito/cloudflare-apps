@@ -1,12 +1,14 @@
-import { Link } from "@void/react";
-import AdminLayout from "@/components/admin/AdminLayout";
-import type { Props } from "./index.server";
+import { Link, useShared } from "@void/react";
+import type { Shell } from "@/lib/shell";
 
-export default function HomePage({ shell }: Props) {
-  const { lang, tools, utilitiesLabel } = shell;
+/** 道具の一覧。枠と一覧のデータは layout と同じく shared の shell から読む */
+export default function HomePage() {
+  const shared = useShared<{ shell: Shell } | undefined>();
+  if (!shared) return null;
+  const { lang, tools, utilitiesLabel } = shared.shell;
 
   return (
-    <AdminLayout shell={shell}>
+    <>
       <h1 className="text-xl sm:text-2xl font-bold mb-4 sm:mb-6">
         {utilitiesLabel}
       </h1>
@@ -32,6 +34,6 @@ export default function HomePage({ shell }: Props) {
           </Link>
         ))}
       </div>
-    </AdminLayout>
+    </>
   );
 }

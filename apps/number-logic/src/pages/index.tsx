@@ -1,9 +1,6 @@
-"use client";
-
-import Link from "next/link";
+import { useRouter } from "@void/react";
 import { useEffect, useState } from "react";
 import { useTheme } from "@/hooks/useTheme";
-import { useRouter } from "next/navigation";
 import { getHighScores } from "@/lib/highscore";
 
 export default function Home() {
@@ -19,7 +16,7 @@ export default function Home() {
   }, []);
 
   const startGame = () => {
-    router.push(`/game?difficulty=${difficulty}`);
+    void router.visit({ pathname: "/game", query: { difficulty } });
   };
 
   return (

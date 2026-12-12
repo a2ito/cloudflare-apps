@@ -1,8 +1,5 @@
-"use client";
-
-import { useSearchParams } from "next/navigation";
+import { Link } from "@void/react";
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { updateHighScore } from "@/lib/highscore";
 
 /* =====================
@@ -145,11 +142,7 @@ function createBoard(puzzle: (number | null)[][]): Board {
 /* =====================
    Page
 ===================== */
-export default function GamePage() {
-  const searchParams = useSearchParams();
-  const difficulty = (searchParams.get("difficulty") ?? "normal") as
-    "easy" | "normal" | "hard";
-
+export default function GameClient({ difficulty }: { difficulty: Difficulty }) {
   const [solution, setSolution] = useState<number[][]>([]);
   const [board, setBoard] = useState<Board>([]);
   const [selected, setSelected] = useState<[number, number] | null>(null);

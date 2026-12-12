@@ -1,13 +1,13 @@
 # CLAUDE.md
 
-数独ベースのロジックパズル「number-logic」。Next.js 16 (App Router) を Cloudflare Workers で動かし、
+数独ベースのロジックパズル「number-logic」。[Void](https://void.cloud)（Vite ベース。React のページ）を Cloudflare Workers で動かし、
 ブラウザの中だけで遊ぶ。DB と認証は無く、記録は localStorage に置く。
 技術構成・セットアップ手順は `README.md` を読む。
 
 このファイルには、毎回思い出してほしい約束だけを書く。
 
 置き場所がアプリ直下ではなく `.claude/` なのは、直下の `CLAUDE.md` を
-Next.js が自動生成するため `.gitignore` で無視しているから。
+旧構成の Next.js が自動生成していたため `.gitignore` で無視しているから。
 
 ## PR の出し方
 
@@ -42,10 +42,13 @@ npm run lint && npm run format && npm run typecheck && npm run build
   持つ（`src/lib/highscore.ts`）。キーや形を変えると保存済みの記録が読めなくなる
 - 問題の生成は `useEffect` の中でする。`Math.random` を使うので、描画中に作ると
   サーバーとクライアントで盤面が食い違う
-- `useSearchParams` を使う `GameClient` は `game/page.tsx` の `<Suspense>` の内側に置く。
-  外すと Next.js のビルドが落ちる
+- 難易度はクエリ（`/game?difficulty=hard`）で受け、`src/pages/game.server.ts` の loader が検証して
+  `GameClient`（`src/components/`）に props で渡す。知らない値は `normal` にする
 - ダークモードは `<html>` の `dark` クラスで切り替える（`src/hooks/useTheme.ts`、
   キーは `number-logic:theme`）。`dark:` の定義は `globals.css` の `@custom-variant` にある
-- デプロイは vinext（`cf:build` / `cf:deploy`）。Worker の設定は `cloudflare.config.ts`
+- デプロイは Void（`cf:deploy` = `void deploy`）。Worker の設定は `void.config.ts`。
+  workers.dev を使わないので atomic で出す（新しい版を 100% にしてから `/__void/ready` を確かめる。理由は `void.config.ts`）
+- `cf:build` は CI のビルドとスモークテスト用。Workers Builds では `void deploy` もビルドするので 2 回ビルドになる
+- Node は 24.22 以上が要る（Void の要件。`.node-version`）
 
 - コメントには「なぜそうなっているか」を書く。コードを読めば分かることは書かない

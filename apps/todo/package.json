@@ -1,0 +1,47 @@
+{
+  "name": "todo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev --port 3000",
+    "build": "vite build",
+    "start": "vite preview --port 3000",
+    "lint": "eslint .",
+    "format": "prettier --check .",
+    "format:fix": "prettier --write .",
+    "typecheck": "void prepare && tsc --noEmit",
+    "db:generate": "void db generate",
+    "db:migrate:local": "void db migrate",
+    "db:migrate:remote": "node ../../scripts/check-cf-env.mjs D1_DATABASE_ID APP_HOSTNAME && void db migrate --remote",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cf:check-env": "node ../../scripts/check-cf-env.mjs D1_DATABASE_ID APP_HOSTNAME",
+    "cf:build": "npm run cf:check-env && vite build",
+    "cf:deploy": "npm run cf:check-env && void deploy --platform cloudflare"
+  },
+  "dependencies": {
+    "@void/react": "^1.14.0",
+    "better-auth": "^1.7.25",
+    "drizzle-orm": "^0.45.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "void": "^1.14.0",
+    "zod": "^4.6.2"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261209.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.2",
+    "@types/react": "^19.1.7",
+    "@types/react-dom": "^19.1.7",
+    "eslint": "^9",
+    "eslint-config-next": "16.4.5",
+    "miniflare": "^5.20261006.1-alpha",
+    "prettier": "^3.8.0",
+    "tailwindcss": "^4",
+    "typescript": "7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.0.0"
+  }
+}

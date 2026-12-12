@@ -111,6 +111,12 @@ locals {
       build_caching_enabled = false
       trigger_uuid          = "903b588a-39ae-4906-b77f-1ab6fc9c7f76"
     }
+    "todo" = {
+      secrets               = local.google_login_secrets
+      build_variables       = ["APP_HOSTNAME", "D1_DATABASE_ID"]
+      build_token_uuid      = local.build_tokens.cloudflare_apps
+      build_caching_enabled = true
+    }
     "warikan" = {
       # 管理画面（/admin）のログインだけに使う。グループの画面はログイン不要のまま
       secrets               = local.google_login_secrets
@@ -140,6 +146,7 @@ locals {
   d1_databases = {
     "family-tree"  = "family-tree-db"
     "spec-compare" = "spec-compare-db"
+    "todo"         = "todo-db"
     "wifi-monitor" = "wifi-monitor-db"
   }
 
@@ -156,6 +163,8 @@ locals {
     # location は同じ名前で最初に作ったときのものが使われ、消して作り直しても変わらない
     "account-book" = { name = "account-book-receipts-apac", location = "APAC", public = false }
     "spec-compare" = { name = "spec-compare-images", location = "APAC", public = true }
+    # 添付（画像・PDF）。仕事の資料が入りうるので公開しない
+    "todo" = { name = "todo-attachments", location = "APAC", public = false }
   }
 
   # Google ログインのアプリ（apps/kcalog を雛形にしたもの）が持つ Secret。

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleAuthRequest } from "@/server/auth";
-import { GET } from "./[...all]";
+import { GET } from "@/routes/api/auth/[...all]";
 
 vi.mock("@/server/auth", () => ({ handleAuthRequest: vi.fn() }));
 

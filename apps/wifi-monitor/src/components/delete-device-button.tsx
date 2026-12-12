@@ -1,8 +1,10 @@
-"use client";
+import { action } from "@void/react";
+import { useState } from "react";
 
-import { deleteDeviceAction } from "@/app/actions/devices";
-
-/** 計測の記録ごと消えて戻せないので、押したら一度確かめる */
+/**
+ * 計測の記録ごと消して戻せないので、押したら一度確かめる。
+ * 成功すると、アクションの redirect で一覧へ戻る。
+ */
 export function DeleteDeviceButton({
   deviceId,
   deviceName,
@@ -10,25 +12,43 @@ export function DeleteDeviceButton({
   deviceId: number;
   deviceName: string;
 }) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const remove = async () => {
+    if (!confirm(`「${deviceName}」と計測の記録を消します。元に戻せません。`))
+      return;
+    setPending(true);
+    setError(null);
+    try {
+      const reply = await action("/devices/[id]?delete", {
+        params: { id: String(deviceId) },
+      });
+      if (!reply.ok) setError(reply.error.message);
+    } catch (e) {
+      setError(
+        `削除に失敗しました（${e instanceof Error ? e.message : String(e)}）`,
+      );
+    } finally {
+      setPending(false);
+    }
+  };
+
   return (
-    <form
-      action={deleteDeviceAction}
-      onSubmit={(event) => {
-        if (
-          !confirm(`「${deviceName}」と計測の記録を消します。元に戻せません。`)
-        ) {
-          event.preventDefault();
-        }
-      }}
-      className="border-t border-zinc-200 pt-4 dark:border-zinc-800"
-    >
-      <input type="hidden" name="id" value={deviceId} />
+    <div className="space-y-1 border-t border-zinc-200 pt-4 dark:border-zinc-800">
       <button
-        type="submit"
-        className="text-sm text-red-600 hover:underline dark:text-red-400"
+        type="button"
+        disabled={pending}
+        onClick={() => void remove()}
+        className="text-sm text-red-600 hover:underline disabled:opacity-50 dark:text-red-400"
       >
         この端末と計測の記録を消す
       </button>
-    </form>
+      {error && (
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }

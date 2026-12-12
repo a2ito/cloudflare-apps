@@ -16,9 +16,8 @@ import "@/server/shared";
  */
 export default defineMiddleware(async (c, next) => {
   const path = new URL(c.req.url).pathname;
-  // better-auth（/api/auth/*。Google からの戻りを含む）は自前で守るので対象外
-  if (!path.startsWith("/api/auth/") && !isSameOriginWrite(c.req.raw))
-    return c.text("Forbidden", 403);
+  // Google からの戻りは GET なので、この検査に掛からない。better-auth のほかの入口は 404（routes/api/auth）
+  if (!isSameOriginWrite(c.req.raw)) return c.text("Forbidden", 403);
   if (!requiresAdmin(path)) return next();
 
   const state = await getSessionState(c.req.raw.headers);

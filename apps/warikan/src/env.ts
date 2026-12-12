@@ -4,7 +4,7 @@ import { defineEnv, string } from "void/env";
  * Worker の secret の宣言。Void はこの定義で .env（手元）の値を確かめ、
  * デプロイ時には本番の Worker にこれらの secret が入っているかを確かめる（無ければ止まる）。
  * 手元の値は .env に書く（.env は git に入れない）。本番の値は Terraform が入れる（terraform/config_apps.tf）。
- * ログインするのは管理画面（/admin）だけ。グループの画面はこれらが無くても動く。
+ * ログインするのは管理画面（/admin）だけ。ただし、どれか欠けると Worker 全体が起動しない（グループの画面も止まる）。
  *
  * ここに書くのは secret だけ。Void は「ここで宣言した値は secret でなければならず、平文の vars は不可」
  * としているため、平文の設定（BETTER_AUTH_URL）は void.config.ts の cloudflare.vars に置き、ここには書かない。

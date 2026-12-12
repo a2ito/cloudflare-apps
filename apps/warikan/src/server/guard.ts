@@ -19,15 +19,6 @@ export function requiresAdmin(path: string): boolean {
   return inAdmin && !ADMIN_OPEN_PATHS.has(path);
 }
 
-/**
- * ガードの外でも、画面のフォームから送られてくるものは自分のオリジンからだけ受け付ける。
- * 別サイトから送らせて、他人をログアウトさせたり、ログインを始めさせたりできないようにする。
- * better-auth（/api/auth/*、Google からの戻りを含む）は対象外。
- */
-export function isFormEndpoint(path: string): boolean {
-  return path === "/api/logout" || path.startsWith("/api/login/");
-}
-
 const SAFE_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD", "OPTIONS"]);
 
 /**
@@ -42,4 +33,11 @@ export function isSameOriginWrite(request: Request): boolean {
   if (SAFE_METHODS.has(request.method)) return true;
   const origin = request.headers.get("origin");
   return origin !== null && origin === new URL(request.url).origin;
+}
+
+/** Google からの戻り。better-auth の入口（/api/auth/*）のうち、外に出すのはこれだけ */
+export const AUTH_CALLBACK_PATH = "/api/auth/callback/google";
+
+export function isAuthCallback(path: string): boolean {
+  return path === AUTH_CALLBACK_PATH;
 }

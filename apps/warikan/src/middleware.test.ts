@@ -87,11 +87,16 @@ describe("グループの画面（ログイン不要）", () => {
     expect((result as Response).status).toBe(403);
   });
 
-  it("better-auth の入口（Google からの戻りを含む）は Origin を問わず通す", async () => {
+  it("Google からの戻り（GET）は Origin を問わず通す", async () => {
     const { nextCalled } = await run("/api/auth/callback/google");
     expect(nextCalled).toBe(true);
-    const post = await run("/api/auth/sign-in/social", { method: "POST" });
-    expect(post.nextCalled).toBe(true);
+  });
+
+  it("better-auth への Origin の無い書き込みは 403（ほかの入口はルートでも 404）", async () => {
+    const { result } = await run("/api/auth/sign-in/social", {
+      method: "POST",
+    });
+    expect((result as Response).status).toBe(403);
   });
 });
 

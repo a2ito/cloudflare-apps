@@ -30,20 +30,35 @@
 Service Worker は静的アセットとオフライン案内ページだけをキャッシュする。
 記録はログインした本人にしか見せられないため、HTML と API はキャッシュしない。
 
-アイコンと `src/app/favicon.ico` は `node scripts/gen-icons.mjs` で生成する
+アイコンと `public/favicon.ico` は `node scripts/gen-icons.mjs` で生成する
 （画像ライブラリには依存しない）。
 
 ## 技術構成
 
-| 領域           | 採用技術                                            |
-| -------------- | --------------------------------------------------- |
-| フレームワーク | Next.js 16 (App Router / Server Actions)            |
-| 実行環境       | Cloudflare Workers ([vinext](https://vinext.dev))   |
-| DB             | Cloudflare D1 + Drizzle ORM                         |
-| 写真           | Cloudflare R2                                       |
-| 認証           | better-auth + Google OAuth + 許可メールリスト       |
-| UI             | Tailwind CSS v4                                     |
-| テスト         | Vitest + Miniflare（本物の D1 / R2 を起動して検証） |
+| 領域           | 採用技術                                                  |
+| -------------- | --------------------------------------------------------- |
+| フレームワーク | [Void](https://void.cloud)（Vite ベース。React のページ） |
+| 実行環境       | Cloudflare Workers（`void deploy`）                       |
+| DB             | Cloudflare D1 + Drizzle ORM                               |
+| 写真           | Cloudflare R2                                             |
+| 認証           | better-auth + Google OAuth + 許可メールリスト             |
+| UI             | Tailwind CSS v4（`@tailwindcss/vite`）                    |
+| テスト         | Vitest + Miniflare（本物の D1 / R2 を起動して検証）       |
+
+## ディレクトリ構成
+
+```
+src/
+├─ pages/        画面。<パス>.server.ts（loader とアクション）と <パス>.tsx（同期の描画）
+├─ routes/api/   better-auth の入口（Google の戻りだけ）、写真の配信、ログイン開始、ログアウト
+├─ middleware/   全リクエストのログイン確認と CSRF 対策（auth.ts）
+├─ server/       認証・ガードの判定・context のユーザ取得・記録の保存と削除（drinks.ts）
+├─ db/           schema.ts・queries.ts・migrations/（drizzle-kit の出力）
+├─ components/   フォームや写真ビューアなどのクライアントコンポーネント
+├─ lib/          純粋な関数（categories・ratings・money・drink-input など）
+└─ env.ts        secret の宣言
+public/          robots.txt・manifest.webmanifest・sw.js・favicon.ico・icons/
+```
 
 ## 設計メモ
 
@@ -74,8 +89,12 @@ Service Worker は静的アセットとオフライン案内ページだけを�
   飛び先が食い違う `user:pass@` 付きの URL も弾く。
 - **写真の実体は R2**、DB にはキーのみ。外部キーの cascade では R2 は消えないので、
   削除時はアクション側でキーを集めてから消す。
-- **Worker の設定は `cloudflare.config.ts`**。実 ID と公開ホスト名はリポジトリに含めず、
+- **Worker の設定は `void.config.ts`**。実 ID と公開ホスト名はリポジトリに含めず、
   本番のビルドのときだけ Build variables から読む（「デプロイ」を参照）。
+- **ブラウザに記録者の id を渡さない**。画面の loader は `DrinkView` / `DrinkCardView`
+  （`src/lib/drink-view.ts`）だけを返し、`authorId` は含めない（`pages.test.ts` が入れ子まで見る）。
+- **PWA のファイルは静的ファイル**（`public/manifest.webmanifest`・`sw.js`）。ブラウザは Cookie を付けずに
+  取りに来るので、ログインのガードの外に置く（`src/server/guard.ts`）。
 
 ## セットアップ
 
@@ -89,34 +108,35 @@ npm ci
 
 # 以降はこのディレクトリで
 
-# 環境変数
-cp .dev.vars.example .dev.vars
-# AUTH_SECRET は openssl rand -base64 32 で生成
-# AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET は Google Cloud Console で発行
-# ALLOWED_EMAILS にログインを許可するメールアドレスをカンマ区切りで記入
+# 環境変数。Void は .env しか読まない（.dev.vars があると起動が止まる）。キーは src/env.ts
+#   AUTH_SECRET         openssl rand -base64 32 で生成
+#   AUTH_GOOGLE_ID      Google Cloud Console で発行
+#   AUTH_GOOGLE_SECRET  同上
+#   ALLOWED_EMAILS      ログインを許可するメールアドレス（カンマ区切り）
+$EDITOR .env
 
-# ローカル D1 にマイグレーションを適用
+# ローカル D1（.void/ の下）にマイグレーションを適用
 npm run db:migrate:local
 
 npm run dev
 ```
 
-Google OAuth の承認済みリダイレクト URI には以下を登録します。
+Google OAuth の承認済みリダイレクト URI には以下を登録する。
 
 - `http://localhost:3000/api/auth/callback/google`（ローカル）
 - `https://<公開ホスト名>/api/auth/callback/google`（本番）
 
 ## よく使うコマンド
 
-| コマンド                               | 用途                                        |
-| -------------------------------------- | ------------------------------------------- |
-| `npm run dev`                          | 開発サーバ                                  |
-| `npm test`                             | テスト（Miniflare で D1 / R2 を起動）       |
-| `npm run lint` / `npm run typecheck`   | 静的チェック                                |
-| `npm run db:generate`                  | スキーマ変更からマイグレーション SQL を生成 |
-| `npm run db:migrate:local` / `:remote` | マイグレーション適用                        |
-| `npm run build` / `npm start`          | ビルドして Workers ランタイムでローカル確認 |
-| `npm run cf:deploy`                    | Cloudflare へデプロイ                       |
+| コマンド                                | 用途                                                              |
+| --------------------------------------- | ----------------------------------------------------------------- |
+| `npm run dev`                           | 開発サーバ                                                        |
+| `npm test`                              | テスト（Miniflare で D1 / R2 を起動）                             |
+| `npm run lint` / `typecheck` / `format` | 静的チェック（typecheck は `void prepare` で型を作ってから走る）  |
+| `npm run db:generate`                   | スキーマ変更からマイグレーション SQL を生成（`void db generate`） |
+| `npm run db:migrate:local`              | ローカル D1 にマイグレーションを適用                              |
+| `npm run build` / `npm start`           | ビルドして Workers ランタイムでローカル確認                       |
+| `npm run cf:deploy`                     | Cloudflare へデプロイ（本番の環境変数が要る）                     |
 
 ## CI / CD
 
@@ -140,50 +160,42 @@ main への push を Cloudflare の [Workers Builds](https://developers.cloudfla
 | Git branch      | `main`                                                          |
 | Build variables | `D1_DATABASE_ID`, `APP_HOSTNAME`, `NEXT_PUBLIC_PHOTOS_BASE_URL` |
 
-Worker の設定は `cloudflare.config.ts`。実 ID と公開ホスト名はリポジトリに含めず、`D1_DATABASE_ID` と
-`APP_HOSTNAME` から読む。読むのは本番のビルド（`vite build` とデプロイ）のときだけで、手元の開発では
-シェルに入っていても使わない。`NEXT_PUBLIC_PHOTOS_BASE_URL` は `vite build` のときにコードへ埋め込まれる（「写真の配信」）。
+Worker の設定は `void.config.ts`。実 ID と公開ホスト名はリポジトリに含めず、`D1_DATABASE_ID` と
+`APP_HOSTNAME` から読む。読むのは `vite build`・`void deploy`・`void db ... --remote` のときだけで、手元の開発では
+シェルに入っていても使わない。`NEXT_PUBLIC_PHOTOS_BASE_URL`（名前は旧版の名残。Build variables を変えずに済ませるため）は
+Worker の var `PHOTOS_BASE_URL` になる（「写真の配信」）。
 未設定のまま `cf:build` / `cf:deploy` を流すと、最初に止まる（`../../scripts/check-cf-env.mjs`）。
 
-### スキーマ変更の進め方
-
-マイグレーションは `npm run cf:deploy` の中でデプロイより先に適用されるので、手で流す必要はない。
-`&&` で繋いでいるため、適用に失敗したらデプロイも行われず、古いコードが動き続ける。
-
-ただし**適用からデプロイ完了までの数分間は「新しいスキーマ + 古いコード」が同時に
-存在する**。この間に本番が壊れないよう、カラムやテーブルを消す変更は 2 回に分けて出す
-（expand / contract）。
-
-### 手元からデプロイする場合
-
-```bash
-# 初回のみ: リソース作成
-npx cf d1 create --name sakelog-db
-npx cf r2 buckets create --name sakelog-photos
-
-npm run cf:build
-npm run cf:deploy   # マイグレーション適用も含む
-```
+- **マイグレーションは `void deploy` が当てる**（コードを切り替える前。適用前に D1 の復元点を保存する）。
+  適用の記録は旧版と同じ表（`void.config.ts` の `migrations_table`）なので、これまでの本番の D1 に続きから当たる。
+  適用からデプロイ完了までの数分間は「新しいスキーマ + 古いコード」が同時に存在するため、
+  カラムやテーブルを消す変更は 2 回に分けて出す（expand / contract）。
+- **workers.dev とプレビュー URL は使わない**（Google の許可リダイレクト URI に含められずログインできない）。
+  `void deploy` は `routes` の最初のカスタムドメイン経由で `/__void/ready` を確かめる。
+  `deploy.cloudflare.mode: "atomic"` は使わない。
+- `void.lock.json` は `vite build` / `vite dev` のたびに書き換わりうる。実 ID が入ったものをコミットしない。
 
 ログインのセッションは暗号化した Cookie だけで持つ（better-auth のステートレス構成。サーバ側に
 セッションの表は無い）。使っていても延びず、ログインから 30 日で必ずログインし直しになる。
 
 Secret（`AUTH_SECRET` / `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` / `ALLOWED_EMAILS`）は
-Terraform が入れる（ルートの `terraform/`）。名前は `cloudflare.config.ts` の `env` にも
-`bindings.secret()` で宣言してある。宣言していない secret / 変数はデプロイで消える。
+Terraform が入れる（ルートの `terraform/`）。名前は `src/env.ts` に宣言してある（`void deploy` は
+宣言した secret が Worker に無いと止まる）。平文の設定 `BETTER_AUTH_URL` は `void.config.ts` の
+`cloudflare.vars`。同じ名前を `env.ts` と `vars` の両方に置くとデプロイで弾かれる。
+R2 のバケットは `cloudflare.r2_buckets` で `sakelog-photos` を `PHOTOS_BUCKET` に束ねる。
 
 ## 写真の配信
 
 写真は R2 のカスタムドメインから CDN が直に返す。Worker を経由しない。
 
-Route Handler (`/api/photos`) 経由だと写真 1 枚につき Worker が 1 回起動し、その
+`/api/photos` 経由だと写真 1 枚につき Worker が 1 回起動し、その
 すべてで better-auth のセッション復号が走る。CDN から直に返せば Worker は起動しない。
 
 **引き換えに、写真は URL を知っていれば認証なしで取得できる。** キーが UUID v4 で
 推測できないことに依存している。バケットの一覧は公開されないため列挙もできない。
 記録の中身は D1 にあり、今まで通り認証の内側にある。
 
-配信の基底 URL は `NEXT_PUBLIC_PHOTOS_BASE_URL` で渡す。`photoUrl()` は `vite build`
-時に値が埋め込まれるため、変えたら再ビルドが要る。渡さないときは `/api/photos` へ
-落ちる。手元では写真が Miniflare のローカル R2 に入りカスタムドメインから取れない
-ため、この経路が必ず要る。
+配信の基底 URL は `NEXT_PUBLIC_PHOTOS_BASE_URL` で渡し、`void.config.ts` が Worker の var
+`PHOTOS_BASE_URL` に入れる。loader が URL を組み立てて画面に渡す（ビルド時に埋め込まないので、
+変えても再ビルドは要らず再デプロイだけでよい）。渡さないときは `/api/photos`（Worker 経由・要ログイン）へ
+落ちる。手元では写真が Miniflare のローカル R2 に入りカスタムドメインから取れないため、この経路が必ず要る。

@@ -1,3 +1,5 @@
+import type { SkeletonKind } from "@/lib/loading-view";
+
 /**
  * 読み込み中に出す骨組み。
  *
@@ -42,4 +44,81 @@ export function FormSkeleton({ rows = 5 }: { rows?: number }) {
       <Skeleton className="h-10 w-32" />
     </div>
   );
+}
+
+function ListSkeleton() {
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between gap-4">
+        <Skeleton className="h-7 w-32" />
+        <Skeleton className="h-10 w-28" />
+      </div>
+      <Skeleton className="h-40 w-full" />
+      <div className="grid gap-3 sm:grid-cols-2">
+        {Array.from({ length: 4 }, (_, i) => (
+          <WineCardSkeleton key={i} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function GuideSkeleton() {
+  return (
+    <div className="space-y-6">
+      <Skeleton className="h-4 w-20" />
+      <Skeleton className="h-7 w-48" />
+      <Skeleton className="h-10 w-full" />
+      {Array.from({ length: 3 }, (_, i) => (
+        <div key={i} className="space-y-3">
+          <Skeleton className="h-6 w-32" />
+          <Skeleton className="h-16 w-full" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DetailSkeleton() {
+  return (
+    <div className="space-y-6">
+      <Skeleton className="h-4 w-20" />
+      <div className="space-y-3">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-4 w-40" />
+        <Skeleton className="h-7 w-28" />
+        <Skeleton className="h-28 w-full" />
+      </div>
+      <div className="flex gap-2">
+        {Array.from({ length: 3 }, (_, i) => (
+          <Skeleton key={i} className="h-24 w-24" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function FormPageSkeleton() {
+  return (
+    <div className="space-y-6">
+      <Skeleton className="h-4 w-20" />
+      <Skeleton className="h-7 w-48" />
+      <FormSkeleton rows={8} />
+    </div>
+  );
+}
+
+/** 行き先の形に合う骨組み（選び方は src/lib/loading-view.ts） */
+export function PageSkeleton({ kind }: { kind: SkeletonKind }) {
+  switch (kind) {
+    case "list":
+      return <ListSkeleton />;
+    case "guide":
+      return <GuideSkeleton />;
+    case "detail":
+      return <DetailSkeleton />;
+    case "form":
+      return <FormPageSkeleton />;
+  }
 }

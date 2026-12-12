@@ -1,24 +1,36 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { LOCAL_D1_DATABASE_ID } from "../../../../scripts/d1.mjs";
 
 /**
- * void deploy はスキーマのずれを確かめるとき、アプリのフォルダだけを一時フォルダに写して
- * void.config.ts を読む。アプリの外を import していると、そこで見つからずにデプロイが止まる。
+ * void deploy はスキーマのずれを確かめるとき、アプリのフォルダだけを写して void.config.ts と
+ * src/db/schema.ts を読む。アプリの外を参照していると、そこで見つからずにデプロイが止まる。
  */
-const source = readFileSync(join(process.cwd(), "void.config.ts"), "utf8");
+const read = (path: string): string =>
+  readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
 
-describe("void.config.ts", () => {
-  it("アプリのフォルダの外を import しない", () => {
-    const specifiers = [
-      ...source.matchAll(/^\s*import\s[^;]*?from\s+["']([^"']+)["']/gm),
-    ].map((match) => match[1]);
-    expect(specifiers.filter((s) => s.startsWith("../"))).toEqual([]);
-  });
+/** コメントを除いたうえで、"../" で始まる文字列リテラル（import・export・require のどれでも）を集める */
+const parentSpecifiers = (source: string): string[] => {
+  const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+  return [...code.matchAll(/["'](\.\.\/[^"']*)["']/g)].map((match) => match[1]);
+};
+
+describe("void.config.ts と src/db/schema.ts", () => {
+  it.each(["../../void.config.ts", "../db/schema.ts"])(
+    "%s はアプリのフォルダの外を参照しない",
+    (path) => {
+      const source = read(path);
+      // void.config.ts はアプリ直下なので "../" はすべて外。schema.ts は src/db/ にあるので "../../.." 以上が外
+      const outside = parentSpecifiers(source).filter((specifier) =>
+        path.startsWith("../../") ? true : specifier.startsWith("../../../"),
+      );
+      expect(outside).toEqual([]);
+    },
+  );
 
   it("ローカルの模擬 D1 の仮 ID が scripts/d1.mjs と同じ", () => {
-    expect(source).toContain(
+    expect(read("../../void.config.ts")).toContain(
       `const LOCAL_D1_DATABASE_ID = "${LOCAL_D1_DATABASE_ID}";`,
     );
   });

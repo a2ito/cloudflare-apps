@@ -34,8 +34,8 @@ Cloudflare Workers で動く Next.js アプリ群のモノレポ。アプリは 
     （直下の `CLAUDE.md` は Next.js が生成するため `.gitignore` で無視している）
   - Void のアプリ: `vite.config.ts` と `void.config.ts`（Worker の設定）、`src/env.ts`（secret の宣言）。
     実 ID と公開ホスト名はコミットせず、本番ビルドで Build variables から読む（ルート README の「void.config.ts」）。
-    **`void.config.ts` はアプリのフォルダの外を import しない**（`../../scripts/d1.mjs` など）。`void deploy` は
-    スキーマのずれを確かめるときにアプリのフォルダだけを一時フォルダに写して読むので、そこで見つからずにデプロイが止まる。
+    **`void.config.ts` と `src/db/schema.ts` はアプリのフォルダの外を import しない**（`../../scripts/d1.mjs` など）。`void deploy` は
+    スキーマのずれを確かめるときにアプリのフォルダだけを `.void/deploy-drift-check/` に写して読むので、そこで見つからずにデプロイが止まる。
     `cf:build` も CI も通るので、マージ後の Workers Builds で初めて分かる（kcalog で踏んだ）。共有したい値は書き写し、テストで揃える。
     vinext のアプリは `vite.config.ts` と `cloudflare.config.ts`（ルート README の「cloudflare.config.ts」）
   - `.node-version`（いまは 24.23.0）。Workers Builds は Root directory（`apps/<name>`）のこれで Node を選ぶ。

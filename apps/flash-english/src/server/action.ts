@@ -14,10 +14,3 @@ export async function withUser(
   if (!user) return c.text("Unauthorized", 401);
   return run(user);
 }
-
-/** 本文は JSON（@void/react の useForm / action() が送る形）。それ以外の形式は受け付けない */
-export async function readJsonBody(c: HandlerContext): Promise<unknown> {
-  if (!c.req.header("content-type")?.startsWith("application/json"))
-    return undefined;
-  return c.req.json().catch(() => undefined);
-}

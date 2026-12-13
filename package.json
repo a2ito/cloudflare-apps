@@ -22,7 +22,7 @@
     "@typescript-eslint/typescript-estree": {
       "minimatch": "^11.0.8"
     },
-    "fflate": "0.8.3",
+    "fflate": "0.8.4",
     "@esbuild-kit/core-utils": {
       "esbuild": "0.28.2"
     }

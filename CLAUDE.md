@@ -81,7 +81,8 @@ Worker の Secret と Workers Builds の設定は `terraform/` で管理する�
 
 - **Terraform で新しく作った Worker** は、カスタムドメインが無いと最初のデプロイが `/__void/ready` の確認で止まる
   （Void はドメイン経由で新しい版を確かめてからドメインを付けるため。apps/todo で踏んだ）。
-  `terraform/config_apps.tf` の `custom_domain_apps` に足して、apply でドメインを付けておく（`terraform/README.md` の「最初のデプロイ（Void のアプリ）」）
+  `terraform/config_apps.tf` の `custom_domain_apps` に足して、apply でドメインを付けておく（`terraform/README.md` の「最初のデプロイ（Void のアプリ）」）。
+  それでも止まったら、人が手元から一度だけ `npm run cf:deploy` を流す（本番へのデプロイなので、人の了承を取ってから行う）
 - `void.lock.json` は Void が資源 ID を記録するファイルで、docs ではコミットする前提のため `.gitignore` に入れていない。
   この構成では ID を Build variables で渡すので何も記録されない見込みだが、増えたら実 ID が無いことを確かめてからコミットする
 

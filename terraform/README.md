@@ -60,7 +60,8 @@ make apply   # plan で保存したものだけを適用する
    Worker が無ければ仮のスクリプトで作られ、トリガーとカスタムドメインが付く
 4. D1 を Terraform で作ったなら、`terraform state show 'cloudflare_d1_database.app["<アプリ>"]'` の `id` を
    `build_variables` の `D1_DATABASE_ID` に書いて、もう一度 `make plan` → `make apply`
-5. アプリの PR を `main` にマージすると Workers Builds が走る。マージが apply より先なら、下の手順で手動ビルドを走らせる
+5. アプリの PR を `main` にマージすると Workers Builds が走る。マージが apply より先なら、ダッシュボードの
+   Settings > Builds か Builds の API（下の「最初のデプロイ（vinext のアプリ。参考）」の 3 の `curl`）で手動ビルドを走らせる
 6. 以降は `main` への push で普通にデプロイされる
 
 ### 最初のデプロイ（Void のアプリ）
@@ -68,12 +69,19 @@ make apply   # plan で保存したものだけを適用する
 Build variables（`D1_DATABASE_ID`・`APP_HOSTNAME`）は今までと同じで、
 `main` にマージすれば Workers Builds が `npm run cf:build` → `npm run cf:deploy`（`void deploy`）を流す。
 
-- **カスタムドメインを先に付けておく**（`custom_domain_apps`）。Terraform が作った Worker には仮のスクリプトが入っているので、
+- **カスタムドメインを先に付けておく**（`custom_domain_apps`）。ホスト名は Build variables の `APP_HOSTNAME`
+  （`todo.a2ito.work` のようにスキーム無し。R2 の `NEXT_PUBLIC_*_BASE_URL` は `https://` 付きなので取り違えない）。
+  ゾーンに同じ名前の DNS レコードが手で作ってあると、ドメインを付けられずに apply が落ちるので、先に消す。Terraform が作った Worker には仮のスクリプトが入っているので、
   Void は最初から「既存の Worker の更新」として扱い、新しい版がカスタムドメイン経由で `/__void/ready` に答えるのを
   確かめてから routes（ドメイン）を付ける。ドメインがまだ無いと確認が `fetch failed` で止まる（apps/todo で踏んだ）。
   止まっても失敗した版は有効にならず、D1 のマイグレーションだけが当たった状態になる。ドメインを付けてからビルドし直せば通る
 - 付けた時点のドメインは仮のスクリプトに向く（503 を返す）が、ready の確認は新しい版を名指しして行うので通る。
-  デプロイ後に Void が routes を更新しても、同じドメインのまま変わらない
+  デプロイ後に Void が routes を更新しても、同じドメインのまま変わらない（todo で確かめた）
+- **ドメインは Terraform と `void.config.ts` の routes の両方が持つ**。ホスト名を変えるときは、`APP_HOSTNAME` と
+  routes を同じ PR で変える。Terraform は古いドメインを `prevent_destroy` で消せずに plan が止まるので、
+  古いドメインを `terraform state rm` で外してから進める
+- ほかの理由で止まったら、ログを確かめたうえで、人が手元から一度だけ `npm run cf:deploy` を流す
+  （`CLOUDFLARE_API_TOKEN` と Build variables の値を環境変数で渡す）。本番へのデプロイなので人が行う
 - **`void.lock.json`**: Void がリソース ID とマイグレーションの履歴を記録するファイルで、docs は「コミットする」前提。
   そのためアプリの `.gitignore` には入れていない。ただし実 ID が入ったままコミットしない。
   この構成では ID を Build variables で渡し、`void.config.ts` が本番ビルドのときだけ読むので、

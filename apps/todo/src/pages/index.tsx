@@ -51,6 +51,14 @@ export default function Home({
 }: Props) {
   return (
     <main className="mx-auto max-w-xl space-y-4 px-4 pt-4 pb-28">
+      {/* 右下の丸いボタンは、PC では画面の端で目に入らず、スマホではブラウザのツールバーに紛れるので、一覧の上にも置く */}
+      <Link
+        href="/todos/new"
+        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-teal-600 font-semibold text-white hover:bg-teal-700"
+      >
+        ＋ todo を追加
+      </Link>
+
       <nav className="flex gap-1 rounded-lg bg-zinc-100 p-1 dark:bg-zinc-900">
         {LIST_FILTERS.map((f) => (
           <Link

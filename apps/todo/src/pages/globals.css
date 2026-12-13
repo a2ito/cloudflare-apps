@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
 :root {
+  /* 日付の入力欄やカレンダーなどブラウザが描く部品も、ダークモードの色にする。
+     無いと、暗い背景の上にカレンダーのアイコンが黒で描かれて見えない */
+  color-scheme: light dark;
   --background: #fafaf9;
   --foreground: #18181b;
 }

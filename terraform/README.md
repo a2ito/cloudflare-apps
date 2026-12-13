@@ -52,22 +52,28 @@ make apply   # plan で保存したものだけを適用する
 
 ## アプリを足す
 
-1. `config_apps.tf` の `apps` に足す（`trigger_uuid` は要らない）
-2. `terraform.tfvars` に Secret と Build variables の値を足す
-3. `make plan` → `make apply`。Worker が無ければ仮のスクリプトで作られ、トリガーが付く
-4. アプリの PR を `main` にマージすると Workers Builds が走る
-5. 下の「最初のデプロイ（Void のアプリ）」を見る。以降は `main` への push で普通にデプロイされる
+1. `config_apps.tf` の `apps` に足す（`trigger_uuid` は要らない）。D1 と R2 を持つなら `d1_databases` / `r2_buckets` にも、
+   **`custom_domain_apps` にも足す**（下の「最初のデプロイ（Void のアプリ）」）
+2. `terraform.tfvars` に Secret と Build variables の値を足す。**値を空文字にしない**（Builds の API が
+   `12002: Invalid request body` で断り、トリガーが tainted になる。`prevent_destroy` があるので `terraform untaint` が要る）
+3. **メインの clone を最新の `main` にしてから** `make plan` → `make apply`。古いままだと、足したアプリが作られない。
+   Worker が無ければ仮のスクリプトで作られ、トリガーとカスタムドメインが付く
+4. D1 を Terraform で作ったなら、`terraform state show 'cloudflare_d1_database.app["<アプリ>"]'` の `id` を
+   `build_variables` の `D1_DATABASE_ID` に書いて、もう一度 `make plan` → `make apply`
+5. アプリの PR を `main` にマージすると Workers Builds が走る。マージが apply より先なら、下の手順で手動ビルドを走らせる
+6. 以降は `main` への push で普通にデプロイされる
 
 ### 最初のデプロイ（Void のアプリ）
 
-特別な手順は要らない。Build variables（`D1_DATABASE_ID`・`APP_HOSTNAME`）も今までと同じで、
+Build variables（`D1_DATABASE_ID`・`APP_HOSTNAME`）は今までと同じで、
 `main` にマージすれば Workers Builds が `npm run cf:build` → `npm run cf:deploy`（`void deploy`）を流す。
 
-- **Terraform で新しく作った Worker（仮のスクリプトが入っている）**: Void ではまだ試していない。
-  vinext のアプリではここで衝突して止まった（下の節）。Void でも止まったら、
-  ログの内容を確かめたうえで、人が手元から一度だけ `npm run cf:deploy` を流す
-  （`CLOUDFLARE_API_TOKEN` と Build variables の値を環境変数で渡す）。本番へのデプロイなので人が行う。
-  Void の docs は、最初のデプロイを 1 台から行い、できたロックをコミットしてから CI に任せると書いている（この構成ではロックに実 ID を残さない）
+- **カスタムドメインを先に付けておく**（`custom_domain_apps`）。Terraform が作った Worker には仮のスクリプトが入っているので、
+  Void は最初から「既存の Worker の更新」として扱い、新しい版がカスタムドメイン経由で `/__void/ready` に答えるのを
+  確かめてから routes（ドメイン）を付ける。ドメインがまだ無いと確認が `fetch failed` で止まる（apps/todo で踏んだ）。
+  止まっても失敗した版は有効にならず、D1 のマイグレーションだけが当たった状態になる。ドメインを付けてからビルドし直せば通る
+- 付けた時点のドメインは仮のスクリプトに向く（503 を返す）が、ready の確認は新しい版を名指しして行うので通る。
+  デプロイ後に Void が routes を更新しても、同じドメインのまま変わらない
 - **`void.lock.json`**: Void がリソース ID とマイグレーションの履歴を記録するファイルで、docs は「コミットする」前提。
   そのためアプリの `.gitignore` には入れていない。ただし実 ID が入ったままコミットしない。
   この構成では ID を Build variables で渡し、`void.config.ts` が本番ビルドのときだけ読むので、

@@ -61,7 +61,7 @@ Cloudflare Workers で動く Void のアプリ群のモノレポ。アプリは 
 
 Worker の Secret と Workers Builds の設定は `terraform/` で管理する（`terraform/README.md`）。
 
-- `terraform/config_apps.tf` の `apps` に行を足す。Root directory・Build command・
+- `terraform/config_apps.tf` の `apps` と `custom_domain_apps` に行を足す。Root directory・Build command・
   Deploy command（`npm run cf:deploy`）・watch paths は全アプリ共通で、`main.tf` が組み立てる
 - Secret と Build variables の名前を `config_apps.tf` に書き、値は人に `terraform.tfvars` へ書いてもらう
 - D1 や R2（画像）を Terraform で持たせるなら `config_apps.tf` の `d1_databases` / `r2_buckets` に足す。
@@ -79,9 +79,9 @@ Worker の Secret と Workers Builds の設定は `terraform/` で管理する�
 
 ### 最初のデプロイ
 
-- **Terraform で新しく作った Worker**（仮のスクリプトが入っている）の最初のデプロイは、Void ではまだ試していない。
-  vinext では仮のスクリプトとの衝突で止まった。Void で止まったら、人が手元から一度だけ `npm run cf:deploy` を流す
-  （`terraform/README.md` の「最初のデプロイ（Void のアプリ）」。本番へのデプロイなので、人の了承を取ってから行う）
+- **Terraform で新しく作った Worker** は、カスタムドメインが無いと最初のデプロイが `/__void/ready` の確認で止まる
+  （Void はドメイン経由で新しい版を確かめてからドメインを付けるため。apps/todo で踏んだ）。
+  `terraform/config_apps.tf` の `custom_domain_apps` に足して、apply でドメインを付けておく（`terraform/README.md` の「最初のデプロイ（Void のアプリ）」）
 - `void.lock.json` は Void が資源 ID を記録するファイルで、docs ではコミットする前提のため `.gitignore` に入れていない。
   この構成では ID を Build variables で渡すので何も記録されない見込みだが、増えたら実 ID が無いことを確かめてからコミットする
 

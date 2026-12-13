@@ -164,7 +164,9 @@ function TodoFormView({
           type="date"
           value={data.dueOn}
           onChange={(e) => form.setData("dueOn", e.target.value)}
-          className={inputClass}
+          // PC の Chrome は右端のアイコンを押したときしかカレンダーを開かないので、欄のどこを押しても開く
+          onClick={(e) => openDatePicker(e.currentTarget)}
+          className={`${inputClass} cursor-pointer`}
         />
         {/* よく使う締切は 1 回で入れられるようにする（モバイルの日付選びは手数が多いため） */}
         <div className="flex flex-wrap gap-2">
@@ -257,4 +259,14 @@ function TodoFormView({
       </button>
     </form>
   );
+}
+
+/** カレンダーを開く。showPicker の無い古いブラウザや、開けない状況（iframe の中など）では何もしない（標準の動きに任せる） */
+function openDatePicker(input: HTMLInputElement): void {
+  if (typeof input.showPicker !== "function") return;
+  try {
+    input.showPicker();
+  } catch {
+    // 開けなくても入力はできるので、握りつぶしてよい
+  }
 }

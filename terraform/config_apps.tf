@@ -167,6 +167,16 @@ locals {
     "todo" = { name = "todo-attachments", location = "APAC", public = false }
   }
 
+  # Worker のカスタムドメインを Terraform で付けるアプリ。ホスト名は Build variables の APP_HOSTNAME。
+  #
+  # Terraform で新しく作る Worker は、ここに足す。Void の最初のデプロイは、新しい版がカスタムドメイン経由で
+  # /__void/ready に答えるのを確かめてから routes（ドメイン）を付ける。ドメインがまだ無いとその確認が
+  # できず、毎回止まる（apps/todo で踏んだ）。apply の時点で付けておけば、最初のビルドがそのまま通る。
+  # 付けた後も Void は同じドメインを routes として持ち続ける（void.config.ts の routes と揃える）。
+  #
+  # 載せていないアプリは、ドメインをダッシュボードか Void の過去のデプロイで付けたもの。触らない。
+  custom_domain_apps = toset(["todo"])
+
   # Google ログインのアプリ（apps/kcalog を雛形にしたもの）が持つ Secret。
   # 中身は各アプリの cloudflare.config.ts の env（Void のアプリは src/env.ts）を参照。
   google_login_secrets = ["ALLOWED_EMAILS", "AUTH_GOOGLE_ID", "AUTH_GOOGLE_SECRET", "AUTH_SECRET"]

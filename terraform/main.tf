@@ -137,3 +137,27 @@ resource "cloudflare_r2_custom_domain" "app" {
     }
   }
 }
+
+# Worker のカスタムドメイン（config_apps.tf の custom_domain_apps）。Void の最初のデプロイが
+# /__void/ready をこのドメイン経由で確かめるので、Worker を作るのと同時に付けておく。
+# 付けた時点では Terraform の仮のスクリプトに向くが、ready の確認は新しい版を名指しして行うので通る。
+resource "cloudflare_workers_custom_domain" "app" {
+  provider = cloudflare-official
+  for_each = local.custom_domain_apps
+
+  account_id = var.account_id
+  # ホスト名は伏せたまま渡す（リポジトリは public で、plan の出力に出したくない）
+  hostname = var.build_variables[each.key]["APP_HOSTNAME"]
+  service  = cloudflare_workers_script.app[each.key].script_name
+  zone_id  = var.zone_id
+
+  lifecycle {
+    # 消すと本番の URL が開けなくなる
+    prevent_destroy = true
+
+    precondition {
+      condition     = var.zone_id != null && contains(local.apps[each.key].build_variables, "APP_HOSTNAME")
+      error_message = "${each.key} のカスタムドメインには、terraform.tfvars の zone_id と、build_variables の APP_HOSTNAME が要ります"
+    }
+  }
+}

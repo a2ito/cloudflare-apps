@@ -41,3 +41,12 @@ import {
   to = cloudflare_r2_bucket.app[each.key]
   id = "${var.account_id}/${local.r2_buckets[each.key].name}/"
 }
+
+# 初回のデプロイで止まったときに API で付けた todo のドメイン。ID は GET /accounts/{id}/workers/domains で調べた。
+# 新しく足すアプリは Terraform が付けるので、ここに足さなくてよい。
+import {
+  for_each = { "todo" = "33b88f1b0d5c38dff05fd9b47ca14872f7d91f62" }
+
+  to = cloudflare_workers_custom_domain.app[each.key]
+  id = "${var.account_id}/${each.value}"
+}

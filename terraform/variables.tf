@@ -29,7 +29,7 @@ variable "build_variables" {
 }
 
 variable "zone_id" {
-  description = "R2 のカスタムドメインを置くゾーン（公開ホスト名のゾーン）の ID"
+  description = "R2 と Worker のカスタムドメインを置くゾーン（公開ホスト名のゾーン）の ID"
   type        = string
   # ゾーン ID から公開ホスト名をたどれるため、build_variables と同じく伏せる
   sensitive = true

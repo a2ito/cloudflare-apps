@@ -114,6 +114,10 @@ export async function updateAccount(
   return true;
 }
 
+/**
+ * 使わなくなった口座にする（戻す）。使わなくなった口座は、ほかの口座の引き落とし口座から外す
+ * （編集画面の候補に出なくなり、設定が見えないまま残るため）。
+ */
 export async function setAccountArchived(
   db: Db,
   userId: number,
@@ -125,7 +129,13 @@ export async function setAccountArchived(
     .set({ archived, updatedAt: now })
     .where(and(eq(accounts.id, id), eq(accounts.userId, userId)))
     .returning({ id: accounts.id });
-  return updated.length > 0;
+  if (updated.length === 0) return false;
+  if (archived)
+    await db
+      .update(accounts)
+      .set({ debitAccountId: null, updatedAt: now })
+      .where(and(eq(accounts.userId, userId), eq(accounts.debitAccountId, id)));
+  return true;
 }
 
 /** 口座を消す（残高は cascade で消え、引き落とし口座の設定は外れる）。消したら true */

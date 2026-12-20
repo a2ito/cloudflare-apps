@@ -79,10 +79,21 @@ export const action = defineHandler.withValidator({ body: monthFormShape })(
     if (month === null) return c.text("月が正しくありません", 400);
 
     const db = await getDb();
-    const owned = (await listAccounts(db, user.id)).map((a) => ({
-      ...toLedgerAccount(a),
-      name: a.name,
-    }));
+    const [accounts, snapshots] = await Promise.all([
+      listAccounts(db, user.id),
+      listSnapshots(db, user.id),
+    ]);
+    // 受け付けるのは入力画面に出す口座だけ（使わなくなった口座に、記録の無い月を作らせない）
+    const shown = new Set(
+      prefillMonth(
+        month,
+        accounts.map(toLedgerAccount),
+        snapshots.map(toLedgerSnapshot),
+      ).map((row) => row.accountId),
+    );
+    const owned = accounts
+      .filter((a) => shown.has(a.id))
+      .map((a) => ({ ...toLedgerAccount(a), name: a.name }));
     const parsed = parseMonthEntries(body, owned);
     if (!parsed.ok) return c.text(parsed.error, 422);
     await saveMonth(db, user.id, month, parsed.data);

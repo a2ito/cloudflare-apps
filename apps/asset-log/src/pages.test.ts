@@ -368,6 +368,41 @@ describe("口座", () => {
     expect(await rows("2026-11")).toEqual(["投信", "銀行"]);
   });
 
+  it("引き落とし口座を使わなくすると、積立元の引き落とし口座の設定が外れる", async () => {
+    const { bank, fund } = await bankAndFund();
+    await run(
+      detail.actions.archive,
+      fakeContext({
+        user: testUser,
+        params: { id: String(bank.id) },
+        body: { archived: true },
+      }),
+    );
+    expect((await getAccount(t.db, 1, fund.id))?.debitAccountId).toBeNull();
+  });
+
+  it("使わなくなった口座には、記録の無い月を書けない", async () => {
+    const { bank } = await bankAndFund();
+    await run(
+      detail.actions.archive,
+      fakeContext({
+        user: testUser,
+        params: { id: String(bank.id) },
+        body: { archived: true },
+      }),
+    );
+    const response = await run(
+      month.action,
+      fakeContext({
+        user: testUser,
+        params: { month: "2026-12" },
+        body: { entries: [{ accountId: bank.id, amount: "1", principal: "" }] },
+      }),
+    );
+    expect(response?.status).toBe(422);
+    expect(await listAccountSnapshots(t.db, 1, bank.id)).toEqual([]);
+  });
+
   it("消すと記録も消え、引き落とし口座の設定が外れる。他人の口座は消せない", async () => {
     const { bank, fund } = await bankAndFund();
     await saveMonth(t.db, 1, "2026-12", [

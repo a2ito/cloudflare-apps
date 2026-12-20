@@ -74,6 +74,8 @@ export function prefillMonth(
         },
       ];
 
+    // 経過月数はこの口座自身の前の記録から数える。引き落とし口座も同じで、積立元の記録がいつかは見ない。
+    // 銀行の実際の残高からは、積立元を入れなかった月や、積立元にまだ記録が無いときも毎月引かれているため
     const elapsed = monthsBetween(last.month, month);
     const added = contributionOf(account) * elapsed;
     const debited =

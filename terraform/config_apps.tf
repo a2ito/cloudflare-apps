@@ -16,6 +16,12 @@ locals {
       build_caching_enabled = false
       trigger_uuid          = "055d9483-85f7-4da4-8a06-4e616ec974a7"
     }
+    "asset-log" = {
+      secrets               = local.google_login_secrets
+      build_variables       = ["APP_HOSTNAME", "D1_DATABASE_ID"]
+      build_token_uuid      = local.build_tokens.cloudflare_apps
+      build_caching_enabled = true
+    }
     "dev-toolbox" = {
       secrets               = []
       build_variables       = ["APP_HOSTNAME"]
@@ -144,6 +150,7 @@ locals {
   # 載せていないアプリの D1 は手で作ったもので、一部は cloud-management の cloudflare/ が持っている。
   # ここに載せる D1 の ID は Build variables の D1_DATABASE_ID と同じものを指す（imports.tf）。
   d1_databases = {
+    "asset-log"    = "asset-log-db"
     "family-tree"  = "family-tree-db"
     "spec-compare" = "spec-compare-db"
     "todo"         = "todo-db"
@@ -175,7 +182,7 @@ locals {
   # 付けた後も Void は同じドメインを routes として持ち続ける（void.config.ts の routes と揃える）。
   #
   # 載せていないアプリは、ドメインをダッシュボードか Void の過去のデプロイで付けたもの。触らない。
-  custom_domain_apps = toset(["todo"])
+  custom_domain_apps = toset(["asset-log", "todo"])
 
   # Google ログインのアプリ（apps/kcalog を雛形にしたもの）が持つ Secret。
   # 中身は各アプリの cloudflare.config.ts の env（Void のアプリは src/env.ts）を参照。

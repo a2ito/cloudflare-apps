@@ -26,6 +26,6 @@
     "@esbuild-kit/core-utils": {
       "esbuild": "0.28.2"
     },
-    "cross-spawn": "^7.1.1"
+    "cross-spawn": "^8.0.0"
   }
 }

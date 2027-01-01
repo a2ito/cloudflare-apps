@@ -1,4 +1,6 @@
 import { and, eq } from "drizzle-orm";
+import { MAX_ROOM_PARTICIPANTS } from "@/lib/limits";
+import { newNameError } from "@/lib/room-input";
 import type { RoomData } from "@/types/room";
 import type { Db } from "./index";
 import { participants, rooms, votes } from "./schema";
@@ -62,27 +64,60 @@ async function roomExists(db: Db, roomId: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-/** 同じ名前で入り直したときは新しい行を作らず、既存の参加者になる */
+async function hasParticipant(
+  db: Db,
+  roomId: string,
+  name: string,
+): Promise<boolean> {
+  const count = await db.$count(
+    participants,
+    and(eq(participants.roomId, roomId), eq(participants.name, name)),
+  );
+  return count > 0;
+}
+
+/**
+ * 同じ名前で入り直したときは新しい行を作らず、既存の参加者になる。
+ * 満員で入れなかったときだけ false を返す
+ */
 export async function joinRoom(
   db: Db,
   roomId: string,
   name: string,
-): Promise<void> {
-  if (!(await roomExists(db, roomId))) return;
+): Promise<boolean> {
+  if (!(await roomExists(db, roomId))) return true;
+  if (await hasParticipant(db, roomId, name)) return true;
+  const count = await db.$count(participants, eq(participants.roomId, roomId));
+  if (count >= MAX_ROOM_PARTICIPANTS) return false;
   // 同時に同じ名前で入っても、一意索引で弾かれて例外にならないよう、衝突は無視する
   await db
     .insert(participants)
     .values({ roomId, name, joinedAt: new Date().toISOString() })
     .onConflictDoNothing({ target: [participants.roomId, participants.name] });
+  return true;
 }
 
+/**
+ * 新しい票を入れられなかったとき（名前が使えない・票が上限）だけ false を返す。
+ * すでにある票の変更と、参加者の名前の長さは断らない（制限を入れる前に入った人が投票できるように）
+ */
 export async function castVote(
   db: Db,
   roomId: string,
   name: string,
   value: number,
-): Promise<void> {
-  if (!(await roomExists(db, roomId))) return;
+): Promise<boolean> {
+  if (!(await roomExists(db, roomId))) return true;
+  const voted = await db.$count(
+    votes,
+    and(eq(votes.roomId, roomId), eq(votes.participantName, name)),
+  );
+  if (voted === 0) {
+    if (newNameError(name) && !(await hasParticipant(db, roomId, name)))
+      return false;
+    const count = await db.$count(votes, eq(votes.roomId, roomId));
+    if (count >= MAX_ROOM_PARTICIPANTS) return false;
+  }
   const votedAt = new Date().toISOString();
   await db
     .insert(votes)
@@ -91,6 +126,7 @@ export async function castVote(
       target: [votes.roomId, votes.participantName],
       set: { value, votedAt },
     });
+  return true;
 }
 
 export async function removeVote(

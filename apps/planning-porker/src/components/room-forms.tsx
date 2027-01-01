@@ -6,7 +6,9 @@ import {
   saveStoredName,
   subscribeStoredNames,
 } from "@/lib/stored-name";
+import { MAX_NAME_LENGTH } from "@/lib/limits";
 import { useHydrated } from "@/lib/use-hydrated";
+import { voteOf } from "@/lib/votes";
 
 type Props = {
   roomId: string;
@@ -30,20 +32,22 @@ export function RoomForms({ roomId, revealed = false, roomVotes }: Props) {
     undefined,
   );
   const [joining, setJoining] = useState(false);
+  const [joinError, setJoinError] = useState<string | null>(null);
 
-  const serverVote = name ? (roomVotes[name] ?? null) : null;
+  const serverVote = name ? (voteOf(roomVotes, name) ?? null) : null;
   const selected = optimistic !== undefined ? optimistic : serverVote;
 
   /** アクションを呼ぶ。断られたら画面を読み直して実際の状態に戻す */
   const call = async (
     path: "join" | "vote" | "unvote" | "leave",
     data: Record<string, unknown>,
-  ) => {
+  ): Promise<boolean> => {
     const reply = await action(`/room/[id]?${path}`, {
       params: { id: roomId },
       data,
     });
     if (!reply.ok) await router.refresh();
+    return reply.ok;
   };
 
   // 参加
@@ -54,8 +58,13 @@ export function RoomForms({ roomId, revealed = false, roomVotes }: Props) {
     // 覚えておく部屋は 1 つだけ。名前を先に覚えるので、画面は送信の完了を待たずに切り替わる
     saveStoredName(roomId, n);
     setJoining(true);
+    setJoinError(null);
     try {
-      await call("join", { name: n });
+      // 断られたのに名前を覚えたままだと、参加していないのに投票の画面が出る
+      if (!(await call("join", { name: n }))) {
+        clearStoredNames();
+        setJoinError("この名前では参加できないか、ルームが満員です");
+      }
     } finally {
       setJoining(false);
     }
@@ -101,8 +110,15 @@ export function RoomForms({ roomId, revealed = false, roomVotes }: Props) {
             name="name"
             placeholder="あなたの名前"
             required
+            maxLength={MAX_NAME_LENGTH}
             className="w-full rounded-lg border bg-white px-4 py-3 text-base text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-blue-500 focus:outline-none"
           />
+
+          {joinError && (
+            <p role="alert" className="text-center text-sm text-red-600">
+              {joinError}
+            </p>
+          )}
 
           {/* ハイドレーション前に送ると標準の GET 送信になり入力が消えるので、それまでは送れなくする */}
           <button

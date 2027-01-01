@@ -1,3 +1,5 @@
+import { voteOf } from "@/lib/votes";
+
 type Props = {
   participants: string[];
   votes: Record<string, number>;
@@ -8,7 +10,8 @@ export function Participants({ participants, votes, revealed }: Props) {
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
       {participants.map((p) => {
-        const voted = votes[p] !== undefined;
+        const vote = voteOf(votes, p);
+        const voted = vote !== undefined;
 
         return (
           <li key={p} className={`card h-28 ${revealed ? "revealed" : ""}`}>
@@ -30,7 +33,7 @@ export function Participants({ participants, votes, revealed }: Props) {
                 <div className="text-center">
                   <div className="text-sm text-green-700">{p}</div>
                   <div className="text-3xl font-extrabold text-green-700">
-                    {votes[p] ?? "?"}
+                    {vote ?? "?"}
                   </div>
                 </div>
               </div>

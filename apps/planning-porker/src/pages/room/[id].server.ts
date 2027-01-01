@@ -11,7 +11,9 @@ import {
   resetRoom,
   revealRoom,
 } from "@/db/queries";
+import { MAX_BODY_BYTES } from "@/lib/limits";
 import { parseJoin, parseName, parseVote } from "@/lib/room-input";
+import { parseJson, readTextWithin } from "@/server/body";
 import type { HandlerContext } from "@/server/context";
 
 export type Props = InferProps<typeof loader>;
@@ -23,7 +25,9 @@ const roomIdOf = (c: HandlerContext): string =>
 async function readJsonBody(c: HandlerContext): Promise<unknown> {
   if (!c.req.header("content-type")?.startsWith("application/json"))
     return undefined;
-  return c.req.json().catch(() => undefined);
+  // ログイン無しで送れるので、大きすぎる本文は解析する前に断る（入力の誤りとして 422 になる）
+  const text = await readTextWithin(c.req.raw, MAX_BODY_BYTES);
+  return text === null ? undefined : parseJson(text);
 }
 
 /**
@@ -44,18 +48,21 @@ export const actions = {
   join: defineHandler(async (c) => {
     const parsed = parseJoin(await readJsonBody(c));
     if (!parsed.ok) return c.text(parsed.error, 422);
-    await joinRoom(await getDb(), roomIdOf(c), parsed.data.name);
+    const joined = await joinRoom(await getDb(), roomIdOf(c), parsed.data.name);
+    if (!joined) return c.text("このルームは満員です", 422);
   }),
 
   vote: defineHandler(async (c) => {
     const parsed = parseVote(await readJsonBody(c));
     if (!parsed.ok) return c.text(parsed.error, 422);
-    await castVote(
+    const voted = await castVote(
       await getDb(),
       roomIdOf(c),
       parsed.data.name,
       parsed.data.value,
     );
+    if (!voted)
+      return c.text("この名前では投票できないか、票が上限に達しています", 422);
   }),
 
   unvote: defineHandler(async (c) => {

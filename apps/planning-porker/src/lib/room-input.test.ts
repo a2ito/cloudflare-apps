@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAX_NAME_LENGTH } from "./limits";
 import { parseJoin, parseName, parseVote } from "./room-input";
 
 describe("parseJoin", () => {
@@ -15,6 +16,25 @@ describe("parseJoin", () => {
       expect(parseJoin(body).ok).toBe(false);
     },
   );
+});
+
+describe("新しく書き込む名前の制限", () => {
+  const long = "a".repeat(MAX_NAME_LENGTH + 1);
+
+  it("上限の長さまでは通し、超えたら断る", () => {
+    const max = "a".repeat(MAX_NAME_LENGTH);
+    expect(parseJoin({ name: ` ${max} ` }).ok).toBe(true);
+    expect(parseJoin({ name: long }).ok).toBe(false);
+  });
+
+  it("__proto__ は断る", () => {
+    expect(parseJoin({ name: "__proto__" }).ok).toBe(false);
+  });
+
+  it("取り消しと退出には掛けない（前から居る人が抜けられるように）", () => {
+    expect(parseName({ name: long }).ok).toBe(true);
+    expect(parseName({ name: "__proto__" }).ok).toBe(true);
+  });
 });
 
 describe("parseName", () => {

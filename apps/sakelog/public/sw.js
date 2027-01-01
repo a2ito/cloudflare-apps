@@ -7,14 +7,18 @@
  * 案内ページだけにしている。
  */
 // v2: 旧版（Next.js）の /_next/static/ と古い /offline のキャッシュを、有効化のときに捨てる
-const CACHE = "sakelog-v2";
+// v3: ログイン中の人の名前が入った /offline が残っていることがあるので、捨てて取り直す
+const CACHE = "sakelog-v3";
 const OFFLINE_URL = "/offline";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll([OFFLINE_URL]))
+      // ログイン中に入ると、名前の入ったヘッダごと残り、ログアウトしても消えない。Cookie を付けずに取る
+      .then((cache) =>
+        cache.add(new Request(OFFLINE_URL, { credentials: "omit" })),
+      )
       .then(() => self.skipWaiting()),
   );
 });

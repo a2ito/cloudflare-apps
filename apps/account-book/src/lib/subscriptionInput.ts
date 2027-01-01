@@ -1,5 +1,7 @@
 import type { SubscriptionCycle } from "./subscriptions";
 
+export const SUBSCRIPTION_NAME_MAX_LENGTH = 100;
+
 export type SubscriptionInput = {
   name: string;
   amount: number;
@@ -31,6 +33,9 @@ export const parseSubscriptionInput = (body: unknown): ParseResult => {
 
   const name = typeof b.name === "string" ? b.name.trim() : "";
   if (name === "") return { ok: false, error: "name-required" };
+  if (name.length > SUBSCRIPTION_NAME_MAX_LENGTH) {
+    return { ok: false, error: "name-too-long" };
+  }
 
   if (!isIntIn(b.amount, 1, Number.MAX_SAFE_INTEGER)) {
     return { ok: false, error: "invalid-amount" };

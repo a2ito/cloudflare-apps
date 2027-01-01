@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { expenses, subscriptions } from "@/db/schema";
 import { authorize, paramId } from "@/server/api";
 import { parseSubscriptionInput } from "@/lib/subscriptionInput";
-import { postDueSubscriptionExpenses, todayInJst } from "@/lib/subscriptions";
+import { postGroupExpensesAfterSave } from "@/lib/subscriptions";
 
 /** サブスクの内容を更新する。計上済みの支出は書き換えない */
 export const PATCH = defineHandler(async (c) => {
@@ -37,7 +37,7 @@ export const PATCH = defineHandler(async (c) => {
     }
 
     // 再開したときや開始日を前にずらしたときの取りこぼしを埋める
-    await postDueSubscriptionExpenses(db, todayInJst(new Date()), groupId);
+    await postGroupExpensesAfterSave(db, groupId);
 
     return Response.json(updated[0]);
   } catch (err) {

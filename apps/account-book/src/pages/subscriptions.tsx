@@ -1,5 +1,6 @@
 import { Link } from "@void/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { SUBSCRIPTION_NAME_MAX_LENGTH } from "@/lib/subscriptionInput";
 
 type Category = {
   id: number;
@@ -66,6 +67,9 @@ const toBody = (form: Form, active: boolean) => ({
 
 const ERROR_MESSAGES: Record<string, string> = {
   "name-required": "名前を入力してください",
+  "name-too-long": `名前は ${SUBSCRIPTION_NAME_MAX_LENGTH} 文字以内で入力してください`,
+  "too-many-subscriptions":
+    "登録できる数の上限に達しています。使っていないものを削除してください",
   "invalid-amount": "金額は 1 円以上の整数で入力してください",
   "category-required": "カテゴリを選んでください",
   "invalid-billing-day": "請求日は 1〜31 で入力してください",
@@ -163,7 +167,11 @@ export default function SubscriptionsPage() {
   const toggleActive = (s: Subscription) =>
     request(`/api/subscriptions/${s.id}`, {
       method: "PATCH",
-      body: JSON.stringify(toBody(toForm(s), !s.active)),
+      body: JSON.stringify({
+        ...toBody(toForm(s), !s.active),
+        // 上限を決める前に付けた長い名前のままでも、停止できるようにする
+        name: s.name.slice(0, SUBSCRIPTION_NAME_MAX_LENGTH),
+      }),
     });
 
   const remove = async (s: Subscription) => {
@@ -267,6 +275,7 @@ export default function SubscriptionsPage() {
           <input
             className={inputClass}
             placeholder="Netflix"
+            maxLength={SUBSCRIPTION_NAME_MAX_LENGTH}
             value={form.name}
             onChange={(e) => update("name", e.target.value)}
           />

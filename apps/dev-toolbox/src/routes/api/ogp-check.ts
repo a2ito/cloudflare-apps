@@ -1,6 +1,13 @@
 import { defineHandler } from "void";
 import { checkOutboundUrl } from "@/lib/outbound-url";
+import { readTextPrefix } from "@/server/ogp-body";
 import { extractOgp, fetchFollowingSafeRedirects } from "@/server/ogp";
+
+/**
+ * 取得先の本文を読む上限。これより後ろにある OGP は拾わない。
+ * YouTube は OGP が 800KB を過ぎたところにあるので、それより余裕を持たせる
+ */
+const MAX_HTML_BYTES = 2 * 1024 * 1024;
 
 /**
  * OGP チェッカーの取得先。利用者が入れた URL をサーバーから取りに行く唯一の入口なので、
@@ -32,7 +39,7 @@ export const GET = defineHandler(async (c) => {
       );
     }
 
-    return c.json(extractOgp(await response.text()));
+    return c.json(extractOgp(await readTextPrefix(response, MAX_HTML_BYTES)));
   } catch (error) {
     console.error("Error fetching OGP data:", error);
     return c.json({ error: "Failed to fetch or parse the URL" }, 500);

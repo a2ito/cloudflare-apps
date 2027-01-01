@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "@void/react";
 import TagSelector from "@/components/TagSelector";
 import ReceiptPicker from "@/components/ReceiptPicker";
+import { CATEGORY_NAME_MAX_LENGTH } from "@/lib/categoryName";
 import { uploadReceipt } from "@/lib/resizeImage";
 
 type Category = {
@@ -124,6 +125,7 @@ export default function AddExpensePage() {
             <input
               className="flex-1 rounded-lg border border-gray-300 bg-white p-2 text-sm dark:border-gray-700 dark:bg-gray-800"
               placeholder="新しいカテゴリ"
+              maxLength={CATEGORY_NAME_MAX_LENGTH}
               value={newCategory}
               onChange={(e) => setNewCategory(e.target.value)}
             />

@@ -1,5 +1,7 @@
 import { getDb } from "@/db";
+import { parseAllowedEmails } from "@/lib/allowlist";
 import { readBodyWithLimit } from "@/lib/body";
+import { getEnv, readEnvString } from "@/lib/cloudflare";
 import { authenticateDevice, ingestSamples } from "@/lib/ingest";
 import { MAX_REQUEST_BYTES } from "@/lib/limits";
 
@@ -11,13 +13,22 @@ import { MAX_REQUEST_BYTES } from "@/lib/limits";
 export async function handleSamplesRequest(
   request: Request,
 ): Promise<Response> {
-  const db = await getDb();
+  const [db, env] = await Promise.all([getDb(), getEnv()]);
   const auth = await authenticateDevice(
     db,
     request.headers.get("authorization"),
+    parseAllowedEmails(readEnvString(env, "ALLOWED_EMAILS")),
   );
   if (!auth.ok) {
     return Response.json({ error: auth.error }, { status: auth.status });
+  }
+
+  // エージェントは 429 を一時的な失敗として扱い、計測を貯めて次の回に送り直す
+  const { success } = await env.INGEST_RATE_LIMITER.limit({
+    key: String(auth.device.id),
+  });
+  if (!success) {
+    return Response.json({ error: "送信の回数が多すぎます" }, { status: 429 });
   }
 
   const text = await readBodyWithLimit(request, MAX_REQUEST_BYTES);

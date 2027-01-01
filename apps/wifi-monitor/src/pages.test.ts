@@ -112,12 +112,12 @@ describe("index の create", () => {
       throw new Error(`登録に失敗: ${result.status} ${await result.text()}`);
     expect(result.name).toBe("書斎の Mac");
 
-    const device = await findDeviceByTokenHash(
+    const found = await findDeviceByTokenHash(
       t.db,
       await hashToken(result.token),
     );
-    expect(device).toMatchObject({ userId: 1, name: "書斎の Mac" });
-    expect(device?.tokenHash).not.toContain(result.token);
+    expect(found?.device).toMatchObject({ userId: 1, name: "書斎の Mac" });
+    expect(found?.device.tokenHash).not.toContain(result.token);
   });
 
   it.each([

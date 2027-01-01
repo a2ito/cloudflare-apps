@@ -22,6 +22,11 @@ describe("parseRate", () => {
     expect(parseRate("0.12345678901")).toBeNull();
     expect(parseRate("1234567890")).toBeNull();
   });
+
+  it("長すぎる入力は、0 の並びで桁数が収まっていても null", () => {
+    expect(parseRate(`0.${"0".repeat(200_000)}1`)).toBeNull();
+    expect(parseRate(`1.${"0".repeat(200_000)}`)).toBeNull();
+  });
 });
 
 describe("convertToBase", () => {

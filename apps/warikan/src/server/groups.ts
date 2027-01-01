@@ -9,6 +9,7 @@ import {
   registerCurrencies,
 } from "@/lib/group-currencies";
 import type { ExpenseInput } from "@/lib/group-input";
+import { MAX_GROUP_EXPENSES, MAX_GROUP_MEMBERS } from "@/lib/limits";
 import { UserError } from "@/lib/user-error";
 
 /**
@@ -74,6 +75,13 @@ export async function addMember(
   name: string,
 ): Promise<void> {
   await getGroupOrThrow(db, groupId);
+  const count = await db.$count(
+    schema.members,
+    eq(schema.members.groupId, groupId),
+  );
+  if (count >= MAX_GROUP_MEMBERS) {
+    throw new UserError(`メンバーは ${MAX_GROUP_MEMBERS} 人までです`);
+  }
   await db.insert(schema.members).values({
     id: crypto.randomUUID(),
     groupId,
@@ -164,6 +172,37 @@ async function parseExpenseAmount(
   return amount;
 }
 
+// 1 行に変数を 3 個使う。D1 は 1 文に 100 個までなので、33 行を超える前に文を分ける
+const PARTICIPANTS_PER_INSERT = 30;
+
+/**
+ * 割り勘対象を入れる文。立替の行と同じ batch（1 つのトランザクション）で流すこと。
+ * 別々に流すと、途中で失敗したときに割り勘対象の無い立替が残る。
+ */
+function insertParticipants(
+  db: Db,
+  expenseId: string,
+  participants: ExpenseInput["participants"],
+) {
+  const rows = participants.map(({ memberId, weight }) => ({
+    expenseId,
+    memberId,
+    weight,
+  }));
+  return Array.from(
+    { length: Math.ceil(rows.length / PARTICIPANTS_PER_INSERT) },
+    (_, i) =>
+      db
+        .insert(schema.expenseParticipants)
+        .values(
+          rows.slice(
+            i * PARTICIPANTS_PER_INSERT,
+            (i + 1) * PARTICIPANTS_PER_INSERT,
+          ),
+        ),
+  );
+}
+
 export async function addExpense(
   db: Db,
   groupId: string,
@@ -176,23 +215,27 @@ export async function addExpense(
     ...input.participants.map((p) => p.memberId),
   ]);
 
-  const expenseId = crypto.randomUUID();
-  await db.insert(schema.expenses).values({
-    id: expenseId,
-    groupId,
-    payerId: input.payerId,
-    amount,
-    currency: input.currency,
-    description: input.description,
-    createdAt: new Date(),
-  });
-  await db.insert(schema.expenseParticipants).values(
-    input.participants.map(({ memberId, weight }) => ({
-      expenseId,
-      memberId,
-      weight,
-    })),
+  const count = await db.$count(
+    schema.expenses,
+    eq(schema.expenses.groupId, groupId),
   );
+  if (count >= MAX_GROUP_EXPENSES) {
+    throw new UserError(`立替は ${MAX_GROUP_EXPENSES} 件までです`);
+  }
+
+  const expenseId = crypto.randomUUID();
+  await db.batch([
+    db.insert(schema.expenses).values({
+      id: expenseId,
+      groupId,
+      payerId: input.payerId,
+      amount,
+      currency: input.currency,
+      description: input.description,
+      createdAt: new Date(),
+    }),
+    ...insertParticipants(db, expenseId, input.participants),
+  ]);
 }
 
 export async function updateExpense(
@@ -217,25 +260,21 @@ export async function updateExpense(
     ...input.participants.map((p) => p.memberId),
   ]);
 
-  await db
-    .update(schema.expenses)
-    .set({
-      payerId: input.payerId,
-      amount,
-      currency: input.currency,
-      description: input.description,
-    })
-    .where(eq(schema.expenses.id, expenseId));
-  await db
-    .delete(schema.expenseParticipants)
-    .where(eq(schema.expenseParticipants.expenseId, expenseId));
-  await db.insert(schema.expenseParticipants).values(
-    input.participants.map(({ memberId, weight }) => ({
-      expenseId,
-      memberId,
-      weight,
-    })),
-  );
+  await db.batch([
+    db
+      .update(schema.expenses)
+      .set({
+        payerId: input.payerId,
+        amount,
+        currency: input.currency,
+        description: input.description,
+      })
+      .where(eq(schema.expenses.id, expenseId)),
+    db
+      .delete(schema.expenseParticipants)
+      .where(eq(schema.expenseParticipants.expenseId, expenseId)),
+    ...insertParticipants(db, expenseId, input.participants),
+  ]);
 }
 
 export async function removeExpense(

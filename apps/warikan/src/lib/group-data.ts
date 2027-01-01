@@ -28,12 +28,16 @@ export async function loadGroupData(
     orderBy: desc(schema.expenses.createdAt),
   });
 
-  const expenseIds = expenses.map((e) => e.id);
-  const participants = expenseIds.length
-    ? await db.query.expenseParticipants.findMany({
-        where: inArray(schema.expenseParticipants.expenseId, expenseIds),
-      })
-    : [];
+  // 立替の ID を並べて渡すと、D1 の 1 文あたり 100 個の上限を超えて画面が開けなくなるので、副問い合わせで絞る
+  const participants = await db.query.expenseParticipants.findMany({
+    where: inArray(
+      schema.expenseParticipants.expenseId,
+      db
+        .select({ id: schema.expenses.id })
+        .from(schema.expenses)
+        .where(eq(schema.expenses.groupId, groupId)),
+    ),
+  });
 
   const participantsByExpense = new Map<string, SettlementParticipant[]>();
   for (const p of participants) {

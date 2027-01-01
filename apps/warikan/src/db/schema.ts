@@ -1,4 +1,5 @@
 import {
+  index,
   sqliteTable,
   text,
   integer,
@@ -14,30 +15,39 @@ export const groups = sqliteTable("groups", {
 });
 
 // メンバー
-export const members = sqliteTable("members", {
-  id: text("id").primaryKey(),
-  groupId: text("group_id")
-    .notNull()
-    .references(() => groups.id, { onDelete: "cascade" }),
-  name: text("name").notNull(),
-  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-});
+export const members = sqliteTable(
+  "members",
+  {
+    id: text("id").primaryKey(),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  // 索引が無いと、1 グループを開くたびに全グループの行を読む
+  (t) => [index("members_group_id_idx").on(t.groupId)],
+);
 
 // 立替（支払い）。amount は currency の最小単位(minor units)の整数。
 // currency がグループの通貨と違う場合は exchange_rates のレートで換算して精算する。
-export const expenses = sqliteTable("expenses", {
-  id: text("id").primaryKey(),
-  groupId: text("group_id")
-    .notNull()
-    .references(() => groups.id, { onDelete: "cascade" }),
-  payerId: text("payer_id")
-    .notNull()
-    .references(() => members.id, { onDelete: "restrict" }),
-  amount: integer("amount").notNull(),
-  currency: text("currency").notNull().default("JPY"),
-  description: text("description").notNull().default(""),
-  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-});
+export const expenses = sqliteTable(
+  "expenses",
+  {
+    id: text("id").primaryKey(),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    payerId: text("payer_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "restrict" }),
+    amount: integer("amount").notNull(),
+    currency: text("currency").notNull().default("JPY"),
+    description: text("description").notNull().default(""),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [index("expenses_group_id_idx").on(t.groupId)],
+);
 
 // 立替の割り勘対象メンバー。weight の比で負担を分ける（全員同じなら均等割り）。
 // weight は倍率を 10 倍した整数（10 = 1 倍、15 = 1.5 倍）。src/lib/weight.ts を参照。

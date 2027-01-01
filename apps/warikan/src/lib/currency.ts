@@ -36,8 +36,9 @@ export const CURRENCIES: Record<CurrencyCode, CurrencyInfo> = {
 
 export const CURRENCY_LIST: CurrencyInfo[] = Object.values(CURRENCIES);
 
+// `in` は constructor や toString など、オブジェクトが継承している名前も通してしまう
 export function isCurrencyCode(value: string): value is CurrencyCode {
-  return value in CURRENCIES;
+  return Object.hasOwn(CURRENCIES, value);
 }
 
 export function getCurrency(code: string): CurrencyInfo {

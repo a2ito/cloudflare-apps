@@ -53,7 +53,7 @@ npm run cf:build && ../../scripts/smoke-test.sh
 - **loader の戻り値はブラウザに渡る**。画面に要る列だけを返し（`src/lib/group-view.ts`）、DB の行をそのまま返さない。
   `src/pages.test.ts` が持ち主の ID（`userId`）の無いことを確かめる
 - 利用者に見せてよい失敗は `UserError`（`src/lib/user-error.ts`）で投げる。ページアクションが
-  422（入力の誤り）/ 404（対象が無い）のテキストにして、画面がそのまま出す。ボタンは `useRunner`（`src/lib/use-runner.ts`）で
+  422（入力の誤り）/ 404（対象が無い）/ 429（作成の回数の上限）のテキストにして、画面がそのまま出す。ボタンは `useRunner`（`src/lib/use-runner.ts`）で
   `role="alert"` に出し、通信の失敗で投げられても未処理にしない
 - Service Worker（`public/sw.js`）は HTML をキャッシュしない。古い精算結果を見せないため
 

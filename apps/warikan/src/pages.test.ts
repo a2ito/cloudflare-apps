@@ -35,6 +35,19 @@ vi.mock("@/lib/rate-api", () => ({
     ),
 }));
 
+// 回数を数えるのは Cloudflare の機能なので、上限に達したかどうかだけを差し替える
+const rateLimit = vi.hoisted(() => ({ success: true, keys: [] as string[] }));
+vi.mock("@/lib/cloudflare", () => ({
+  getEnv: async () => ({
+    CREATE_RATE_LIMITER: {
+      limit: async ({ key }: { key: string }) => {
+        rateLimit.keys.push(key);
+        return { success: rateLimit.success };
+      },
+    },
+  }),
+}));
+
 const home = await import("@/pages/index.server");
 const groupPage = await import("@/pages/g/[id].server");
 const adminHome = await import("@/pages/admin/index.server");
@@ -824,6 +837,22 @@ describe("ログイン無しの書き込みの上限", () => {
       participantIds: ["constructor"],
     });
     expect(response?.status).toBe(422);
+  });
+
+  it("作成の回数が上限に達していたら 429 で、グループは作らない", async () => {
+    rateLimit.success = false;
+    try {
+      const c = fakeContext({
+        body: { name: "x", currency: "JPY", currencies: [] },
+      });
+      c.req.raw.headers.set("cf-connecting-ip", "192.0.2.1");
+      const response = await run(home.actions.create, c);
+      expect(response?.status).toBe(429);
+      expect(rateLimit.keys.at(-1)).toBe("192.0.2.1");
+      expect(await t.db.query.groups.findMany()).toHaveLength(0);
+    } finally {
+      rateLimit.success = true;
+    }
   });
 
   it("大きすぎる本文は 422", async () => {

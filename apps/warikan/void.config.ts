@@ -79,6 +79,15 @@ export default defineConfig({
         ? `https://${APP_HOSTNAME}`
         : "http://localhost:3000",
     },
+    // ログイン無しでグループを作れるので、送り元ごとに 1 分あたりの作成数を抑える
+    // namespace_id は Cloudflare のアカウント内で重ならない番号にする（warikan 2101、planning-porker 2102、wifi-monitor 2103）
+    ratelimits: [
+      {
+        name: "CREATE_RATE_LIMITER",
+        namespace_id: "2101",
+        simple: { limit: 10, period: 60 },
+      },
+    ],
     d1_databases: [
       {
         binding: "DB",

@@ -31,6 +31,46 @@ describe("extractOgp", () => {
     });
   });
 
+  it("属性の順番・引用符・大文字小文字が違っても拾い、最初のものを使う", () => {
+    const html = `<META content='It is "ok" > 1' property='OG:Title' />
+      <meta content="2 つ目" property="og:title">
+      <meta data-x property=og:type content=website>`;
+    expect(extractOgp(html)).toEqual({
+      title: 'It is "ok" > 1',
+      type: "website",
+    });
+  });
+
+  it("別のタグの属性を、前の meta のものとして拾わない", () => {
+    const html = `<meta property="og:title"><a content="違う"></a>`;
+    expect(extractOgp(html)).toEqual({});
+  });
+
+  it("空の title や、閉じていない title は飛ばす", () => {
+    expect(extractOgp("<title></title><title>本物</title>")).toEqual({
+      title: "本物",
+    });
+    expect(
+      extractOgp('<script>"<title>"+a</script><title>本物</title>'),
+    ).toEqual({ title: "本物" });
+  });
+
+  // 以前の正規表現は、閉じていないタグの繰り返しで本文の長さの 2〜3 乗の時間がかかった
+  it.each([
+    '<meta property="og:title" ',
+    "<meta ",
+    "<meta a='",
+    '<meta a="',
+    "<meta " + " ".repeat(50),
+    "<title ",
+    "<title>a",
+  ])("細工した本文（%j の繰り返し）でもすぐ終わる", (part) => {
+    const html = part.repeat(Math.ceil((2 * 1024 * 1024) / part.length));
+    const startedAt = performance.now();
+    extractOgp(html);
+    expect(performance.now() - startedAt).toBeLessThan(2000);
+  });
+
   it("何も無ければ空", () => {
     expect(extractOgp("<html></html>")).toEqual({});
   });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { marked } from "marked";
+import { renderMarkdown } from "@/lib/markdown";
 
 const STORAGE_KEY = "dev-toolbox:markdown-scratchpad";
 
@@ -28,10 +28,7 @@ export default function MarkdownScratchpad({ t }: Props) {
     sessionStorage.setItem(STORAGE_KEY, text);
   }, [text]);
 
-  const html: string = useMemo(
-    () => marked.parse(text, { async: false }),
-    [text],
-  );
+  const html = useMemo(() => renderMarkdown(text), [text]);
 
   const copy = async (value: string, type: "md" | "html") => {
     await navigator.clipboard.writeText(value);

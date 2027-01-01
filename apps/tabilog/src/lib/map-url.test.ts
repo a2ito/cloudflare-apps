@@ -31,6 +31,11 @@ describe("normalizeMapUrl", () => {
     ["Google でないホスト", "https://example.com/maps/place/Tokyo"],
     // google.com を含むだけの別ドメイン
     ["Google に見せかけたホスト", "https://google.com.example.com/maps"],
+    [
+      "Google の国別ドメインに似た、別のドメイン",
+      "https://www.google.abc.xyz/maps",
+    ],
+    ["実在しない国別ドメイン", "https://google.zz/maps/place/Tokyo"],
     ["地図以外の Google のページ", "https://www.google.com/search?q=maps"],
     ["地図以外の短縮 URL", "https://goo.gl/AbCdEf123"],
   ])("%s は受け取らない", (_name, url) => {

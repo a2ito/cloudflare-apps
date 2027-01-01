@@ -18,6 +18,7 @@
  * DOM を直接触らないよう依存は引数で受け取り、テストできるようにしている。
  */
 
+import { hasPhotoMetadata } from "./image-metadata";
 import { type ImageSize, readImageSize } from "./image-size";
 import { formatBytes, MAX_PHOTO_BYTES } from "./photo-limits";
 
@@ -25,7 +26,7 @@ import { formatBytes, MAX_PHOTO_BYTES } from "./photo-limits";
 export const MAX_EDGE = 1600;
 /** JPEG の品質 */
 export const JPEG_QUALITY = 0.85;
-/** これより小さく、かつ縮小も要らない画像はそのまま送る */
+/** これより小さく、縮小も要らず、位置情報なども入っていない画像はそのまま送る */
 export const SKIP_BYTES = 500 * 1024;
 
 /** 上から順に試す縮小設定。前の設定で上限に収まらなければ次を試す */
@@ -42,6 +43,8 @@ export type ImageBitmapLike = {
 };
 
 export type Context2dLike = {
+  fillStyle: string | CanvasGradient | CanvasPattern;
+  fillRect(x: number, y: number, w: number, h: number): void;
   drawImage(
     image: ImageBitmapLike,
     dx: number,
@@ -146,6 +149,9 @@ async function renderOnce(
     canvas.height = Math.round(bitmap.height * scale);
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
+    // JPEG は透過を持てず、塗らないと透明なところが黒くなる
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     const target = canvas;
     return await new Promise<Blob | null>((resolve) =>
@@ -184,7 +190,10 @@ export async function shrinkImage(
   // 原寸でデコードすると 1200 万画素で 50MB 前後を確保してしまい、
   // スマホではタブごと落ちる。デコードの時点で縮小させる
   const size = await readImageSize(file);
-  if (size && scaleFor(size.width, size.height) === 1 && file.size < SKIP_BYTES)
+  // 撮影場所が入った写真をそのまま送ると、写真を見られる人に自宅などが伝わる。
+  // 描き直すと画素だけが残る（向きの指定も Exif にあるので、消すだけにすると写真が横倒しになる）
+  const canSendAsIs = file.size < SKIP_BYTES && !(await hasPhotoMetadata(file));
+  if (canSendAsIs && size && scaleFor(size.width, size.height) === 1)
     return file;
 
   let bitmap: ImageBitmapLike | null = null;
@@ -202,11 +211,7 @@ export async function shrinkImage(
     }
 
     // 寸法が読めない画像でも、念のためここで判断できるようにしておく
-    if (
-      !size &&
-      scaleFor(bitmap.width, bitmap.height) === 1 &&
-      file.size < SKIP_BYTES
-    )
+    if (canSendAsIs && !size && scaleFor(bitmap.width, bitmap.height) === 1)
       return file;
 
     for (const attempt of SHRINK_ATTEMPTS) {

@@ -4,6 +4,7 @@ import { Participants } from "@/components/participants";
 import { PollingRefresher } from "@/components/polling-refresher";
 import { RoomActionButton } from "@/components/room-action-button";
 import { RoomForms } from "@/components/room-forms";
+import { voteOf } from "@/lib/votes";
 import type { Props } from "./[id].server";
 
 export default function RoomPage({ roomId, room }: Props) {
@@ -13,7 +14,7 @@ export default function RoomPage({ roomId, room }: Props) {
 
   const allVoted =
     room.participants.length > 0 &&
-    room.participants.every((p) => room.votes[p] !== undefined);
+    room.participants.every((p) => voteOf(room.votes, p) !== undefined);
 
   return (
     <main className="p-6 sm:p-10">

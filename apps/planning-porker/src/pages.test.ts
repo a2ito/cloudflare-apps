@@ -8,6 +8,12 @@ import {
   vi,
 } from "vitest";
 import { castVote, createRoom, getRoomData, joinRoom } from "@/db/queries";
+import { participants, votes } from "@/db/schema";
+import {
+  MAX_BODY_BYTES,
+  MAX_NAME_LENGTH,
+  MAX_ROOM_PARTICIPANTS,
+} from "@/lib/limits";
 import { fakeContext } from "@/test/context";
 import { createTestEnv, type TestEnv } from "@/test/d1";
 
@@ -132,5 +138,68 @@ describe("ルームのアクション", () => {
       }),
     );
     expect(response?.status).toBe(422);
+  });
+});
+
+describe("ルームの行数の上限", () => {
+  const ctx = (id: string, body: unknown) =>
+    fakeContext({ params: { id }, body });
+  const names = Array.from(
+    { length: MAX_ROOM_PARTICIPANTS },
+    (_, i) => `p${i}`,
+  );
+
+  it("満員なら新しい人は 422、すでに居る人は入り直せる", async () => {
+    const id = await createRoom(t.db);
+    for (const name of names)
+      await t.db
+        .insert(participants)
+        .values({ roomId: id, name, joinedAt: "" });
+
+    const rejected = await run(room.actions.join, ctx(id, { name: "new" }));
+    expect(rejected?.status).toBe(422);
+    expect(
+      succeeded(await run(room.actions.join, ctx(id, { name: "p0" }))),
+    ).toBe(true);
+    expect((await getRoomData(t.db, id))?.participants).toHaveLength(
+      MAX_ROOM_PARTICIPANTS,
+    );
+  });
+
+  it("票が上限なら新しい名前の票は 422、すでにある票は変えられる", async () => {
+    const id = await createRoom(t.db);
+    for (const participantName of names)
+      await t.db
+        .insert(votes)
+        .values({ roomId: id, participantName, value: 1 });
+
+    const rejected = await run(
+      room.actions.vote,
+      ctx(id, { name: "new", value: 3 }),
+    );
+    expect(rejected?.status).toBe(422);
+    expect(
+      succeeded(
+        await run(room.actions.vote, ctx(id, { name: "p0", value: 8 })),
+      ),
+    ).toBe(true);
+    expect((await getRoomData(t.db, id))?.votes.p0).toBe(8);
+  });
+
+  it("長い名前の新しい票は 422、制限より前から居る人は投票できる", async () => {
+    const id = await createRoom(t.db);
+    const name = "a".repeat(MAX_NAME_LENGTH + 1);
+    const vote = () => run(room.actions.vote, ctx(id, { name, value: 3 }));
+    expect((await vote())?.status).toBe(422);
+
+    await t.db.insert(participants).values({ roomId: id, name, joinedAt: "" });
+    expect(succeeded(await vote())).toBe(true);
+    expect((await getRoomData(t.db, id))?.votes[name]).toBe(3);
+  });
+
+  it("大きすぎる本文は 422", async () => {
+    const id = await createRoom(t.db);
+    const body = { name: "a", padding: "a".repeat(MAX_BODY_BYTES) };
+    expect((await run(room.actions.join, ctx(id, body)))?.status).toBe(422);
   });
 });

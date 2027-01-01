@@ -27,6 +27,7 @@
 ```
 src/
 ├─ pages/        画面。index（ルームを作る）、room/[id]（<パス>.server.ts が loader とアクション）
+├─ crons/        90 日使われていないルームを消す（毎日 4:20 JST）
 ├─ routes/api/   ルームの状態を JSON で返す（room/[id]）
 ├─ db/           schema.ts・queries.ts・migrations/（drizzle-kit の出力）
 ├─ components/   クライアントコンポーネント

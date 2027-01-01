@@ -8,6 +8,13 @@
       "when": 1770465738550,
       "tag": "0000_milky_gwen_stacy",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798797966972,
+      "tag": "20270101100606_orange_wolfpack",
+      "breakpoints": true
     }
   ]
 }

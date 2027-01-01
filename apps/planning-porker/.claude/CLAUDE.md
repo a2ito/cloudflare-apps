@@ -48,6 +48,8 @@ npm run cf:build && ../../scripts/smoke-test.sh
   本人確認は無い（`src/lib/stored-name.ts`）。同じルームに同じ名前で入ると、新しい行は作らず既存の参加者になる
 - **`participants` と `votes` は外部キーで繋がっていない**。`(room_id, 名前)` で紐づくだけなので、
   参加者を消すときは同じ条件で `votes` も消す（`leaveRoom`）。残すと幽霊の票が数えられる
+- **90 日使われていないルームは消える**（`src/crons/expire-rooms.ts`。毎日 4:20 JST）。画面を開くと
+  `getRoomData` が `rooms.last_used_at` を更新する（1 日 1 回まで）。ルームに紐づく表を足したら、ここでも消す
 - 画面は loader が `RoomData`（`src/types/room.ts`）に整形した状態だけを見る。
   `votes` の `value` が null の行は未投票として返さない。`/api/room/[id]` も同じ整形を使う
 - **票の値（`votes`）は Reveal するまで返さない**。それまでは誰が投票したか（`voted`）だけを返す。
@@ -57,7 +59,7 @@ npm run cf:build && ../../scripts/smoke-test.sh
   成功すると Void が loader を読み直すので、画面側で取り直さない
 - ルームの操作（`src/pages/room/[id].server.ts` の `actions`）は本文が JSON。誤りは 422 のテキストで返す
   （`src/lib/room-input.ts`）。`useForm` を使うフォームは `useHydrated()` が true になるまで送信ボタンを無効にする
-- テストは `src/` 直下（`pages.test.ts`）か `src/db/`、`src/lib/`、`src/server/` に置く。`src/pages/` に置かない
+- テストは `src/` 直下（`pages.test.ts`）か `src/db/`、`src/lib/`、`src/server/` に置く。`src/pages/` や `src/crons/` に置かない
 - コメントには「なぜそうなっているか」を書く。コードを読めば分かることは書かない
 
 ## デプロイ設定

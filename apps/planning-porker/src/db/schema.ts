@@ -13,6 +13,11 @@ export const rooms = sqliteTable("rooms", {
   id: text("id").primaryKey(),
   createdAt: text("created_at").notNull(),
   revealed: integer("revealed").notNull().default(0),
+  /**
+   * 最後に画面が開かれた日時（1 日単位の粗さ）。使われなくなったルームを消すのに使う（src/crons/expire-rooms.ts）。
+   * 票や参加の日時からは分からない。再投票で票が消え、同じ人が入り直しても参加の日時は変わらないため。
+   */
+  lastUsedAt: text("last_used_at"),
 });
 
 /**

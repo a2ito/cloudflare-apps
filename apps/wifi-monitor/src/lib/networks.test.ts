@@ -49,7 +49,11 @@ beforeEach(async () => {
 });
 
 async function send(token: string, samples: Record<string, unknown>[]) {
-  const auth = await authenticateDevice(t.db, `Bearer ${token}`);
+  const auth = await authenticateDevice(
+    t.db,
+    `Bearer ${token}`,
+    new Set(["me@example.com", "other@example.com"]),
+  );
   if (!auth.ok) throw new Error(auth.error);
   return ingestSamples(t.db, { device: auth.device, body: { samples }, now });
 }

@@ -8,6 +8,7 @@ import {
   touchDevice,
   type SampleRow,
 } from "@/db/queries";
+import { isSignInAllowed } from "./allowlist";
 import { MAX_CLOCK_SKEW_MS, RETENTION_DAYS } from "./limits";
 import { samplesPayloadSchema, type SampleInput } from "./sample-schema";
 import { hashToken, parseBearerToken } from "./token";
@@ -54,18 +55,20 @@ export type AuthResult =
 /**
  * Authorization ヘッダから端末を引く。本文を読む前に呼ぶ
  * （トークンを持たない相手に本文を読ませないため）。
+ * トークンに期限は無いので、持ち主が許可リストから外れたら、画面と同じくここでも断る。
  */
 export async function authenticateDevice(
   db: Db,
   authorization: string | null,
+  allowedEmails: ReadonlySet<string>,
 ): Promise<AuthResult> {
   const token = parseBearerToken(authorization);
   if (!token) return { ok: false, status: 401, error: "トークンがありません" };
-  const device = await findDeviceByTokenHash(db, await hashToken(token));
-  if (!device) {
+  const found = await findDeviceByTokenHash(db, await hashToken(token));
+  if (!found || !isSignInAllowed({ email: found.ownerEmail }, allowedEmails)) {
     return { ok: false, status: 401, error: "トークンが正しくありません" };
   }
-  return { ok: true, device };
+  return { ok: true, device: found.device };
 }
 
 /**

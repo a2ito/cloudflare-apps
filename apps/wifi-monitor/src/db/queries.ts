@@ -100,13 +100,15 @@ export async function deleteDevice(
   return deleted.length > 0;
 }
 
+/** トークンの端末と、持ち主のメールアドレスを返す */
 export async function findDeviceByTokenHash(
   db: Db,
   tokenHash: string,
-): Promise<Device | null> {
+): Promise<{ device: Device; ownerEmail: string } | null> {
   const [row] = await db
-    .select()
+    .select({ device: devices, ownerEmail: users.email })
     .from(devices)
+    .innerJoin(users, eq(users.id, devices.userId))
     .where(eq(devices.tokenHash, tokenHash));
   return row ?? null;
 }

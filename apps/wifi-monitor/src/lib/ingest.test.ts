@@ -56,7 +56,11 @@ const ingest = async (
   body: unknown,
   authorization: string | null = `Bearer ${TOKEN}`,
 ) => {
-  const auth = await authenticateDevice(t.db, authorization);
+  const auth = await authenticateDevice(
+    t.db,
+    authorization,
+    new Set(["tester@example.com"]),
+  );
   if (!auth.ok) return auth;
   return ingestSamples(t.db, { device: auth.device, body, now });
 };

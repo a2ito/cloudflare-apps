@@ -13,7 +13,25 @@ import { hashToken } from "@/lib/token";
 import { createTestEnv, type TestEnv } from "@/test/d1";
 
 let t: TestEnv;
-vi.mock("@/lib/cloudflare", () => ({ getEnv: () => Promise.resolve(t.env) }));
+const mocks = vi.hoisted(() => ({
+  allowedEmails: "tester@example.com",
+  withinLimit: true,
+  keys: [] as string[],
+}));
+vi.mock("@/lib/cloudflare", async () => ({
+  ...(await import("@/lib/env-string")),
+  getEnv: () =>
+    Promise.resolve({
+      ...t.env,
+      ALLOWED_EMAILS: mocks.allowedEmails,
+      INGEST_RATE_LIMITER: {
+        limit: async ({ key }: { key: string }) => {
+          mocks.keys.push(key);
+          return { success: mocks.withinLimit };
+        },
+      },
+    }),
+}));
 const { handleSamplesRequest } = await import("./samples");
 
 beforeAll(async () => {
@@ -23,6 +41,8 @@ afterAll(() => t.dispose());
 
 const TOKEN = "wfm_route-test";
 beforeEach(async () => {
+  mocks.allowedEmails = "tester@example.com";
+  mocks.withinLimit = true;
   await t.truncate();
   const user = await upsertUser(t.db, {
     email: "tester@example.com",
@@ -70,6 +90,27 @@ function post(
 }
 
 describe("POST /api/samples", () => {
+  const body = JSON.stringify({
+    samples: [{ measuredAt: new Date().toISOString() }],
+  });
+
+  it("持ち主が許可リストから外れたら、トークンが正しくても 401", async () => {
+    mocks.allowedEmails = "someone@example.com";
+    expect((await post(body)).status).toBe(401);
+  });
+
+  it("送信の回数が上限に達していたら 429（エージェントは次の回に送り直す）", async () => {
+    mocks.withinLimit = false;
+    expect((await post(body)).status).toBe(429);
+    // 端末の ID ごとに数える
+    expect(mocks.keys.at(-1)).toMatch(/^\d+$/);
+    mocks.withinLimit = true;
+    expect(await (await post(body)).json()).toEqual({
+      accepted: 1,
+      skipped: 0,
+    });
+  });
+
   it("計測値を受け取って 200 を返す", async () => {
     const res = await post(
       JSON.stringify({ samples: [{ measuredAt: new Date().toISOString() }] }),

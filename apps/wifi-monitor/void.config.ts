@@ -89,6 +89,15 @@ export default defineConfig({
         ? `https://${APP_HOSTNAME}`
         : "http://localhost:3000",
     },
+    // 端末ごとに 1 分あたりの受信数を抑える。エージェントは既定の間隔なら 1 分に 20 回までで、超えても次の回に送り直す
+    // namespace_id は Cloudflare のアカウント内で重ならない番号にする（warikan 2101、planning-porker 2102、wifi-monitor 2103）
+    ratelimits: [
+      {
+        name: "INGEST_RATE_LIMITER",
+        namespace_id: "2103",
+        simple: { limit: 60, period: 60 },
+      },
+    ],
     d1_databases: [
       {
         binding: "DB",

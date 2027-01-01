@@ -4,7 +4,7 @@ import { Participants } from "@/components/participants";
 import { PollingRefresher } from "@/components/polling-refresher";
 import { RoomActionButton } from "@/components/room-action-button";
 import { RoomForms } from "@/components/room-forms";
-import { voteOf } from "@/lib/votes";
+import { refreshUnlessSending } from "@/lib/sending";
 import type { Props } from "./[id].server";
 
 export default function RoomPage({ roomId, room }: Props) {
@@ -14,7 +14,7 @@ export default function RoomPage({ roomId, room }: Props) {
 
   const allVoted =
     room.participants.length > 0 &&
-    room.participants.every((p) => voteOf(room.votes, p) !== undefined);
+    room.participants.every((p) => room.voted.includes(p));
 
   return (
     <main className="p-6 sm:p-10">
@@ -23,7 +23,7 @@ export default function RoomPage({ roomId, room }: Props) {
         <div className="flex items-center space-x-2">
           <button
             type="button"
-            onClick={() => void router.refresh()}
+            onClick={() => refreshUnlessSending(() => router.refresh())}
             className="rounded-lg bg-blue-500 px-4 py-2 text-white"
           >
             Refresh
@@ -39,6 +39,7 @@ export default function RoomPage({ roomId, room }: Props) {
       <section className="mt-6">
         <Participants
           participants={room.participants}
+          voted={room.voted}
           votes={room.votes}
           revealed={room.revealed}
         />
@@ -49,7 +50,7 @@ export default function RoomPage({ roomId, room }: Props) {
           <RoomForms
             roomId={roomId}
             revealed={room.revealed}
-            roomVotes={room.votes}
+            voted={room.voted}
           />
         </div>
       )}

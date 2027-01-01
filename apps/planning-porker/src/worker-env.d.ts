@@ -5,6 +5,8 @@
  */
 declare namespace Cloudflare {
   interface Env {
+    // ルームの作成の回数の上限（void.config.ts の cloudflare.ratelimits）
+    CREATE_RATE_LIMITER: RateLimit;
     DB: D1Database;
   }
 }

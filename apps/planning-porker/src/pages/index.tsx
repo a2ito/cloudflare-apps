@@ -20,6 +20,11 @@ export default function TopPage() {
           >
             新しいルームを作る
           </button>
+          {form.error && (
+            <p role="alert" className="mt-3 text-sm text-red-600">
+              {form.error.message}
+            </p>
+          )}
         </form>
 
         <LastRoomLink />

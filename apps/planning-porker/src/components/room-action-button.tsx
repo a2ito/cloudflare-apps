@@ -1,3 +1,4 @@
+import { whileSending } from "@/lib/sending";
 import { action, useRouter } from "@void/react";
 import { useState, type ReactNode } from "react";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -24,9 +25,11 @@ export function RoomActionButton({
   const run = async () => {
     setPending(true);
     try {
-      const reply = await action(`/room/[id]?${name}`, {
-        params: { id: roomId },
-      });
+      const reply = await whileSending(() =>
+        action(`/room/[id]?${name}`, {
+          params: { id: roomId },
+        }),
+      );
       // 断られたときは、画面を読み直して実際の状態に戻す
       if (!reply.ok) await router.refresh();
     } finally {

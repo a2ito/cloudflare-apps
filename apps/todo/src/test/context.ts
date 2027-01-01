@@ -27,7 +27,11 @@ export function fakeContext(options: {
     body: options.form ?? (hasBody ? JSON.stringify(options.body) : undefined),
   });
   const params = options.params ?? {};
+  const responseHeaders = new Headers();
   return {
+    /** loader が c.header で付けた応答ヘッダ。テストで確かめる用 */
+    responseHeaders,
+    header: (name: string, value: string) => responseHeaders.set(name, value),
     req: {
       url: url.toString(),
       raw,

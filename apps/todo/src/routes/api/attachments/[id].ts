@@ -31,8 +31,9 @@ export const GET = defineHandler(async (c) => {
     "content-type": attachment.contentType,
     "content-disposition": contentDisposition(attachment.fileName, true),
     etag: object.httpEtag,
-    // 添付の ID は使い回さず、中身も差し替えないので、手元に長く置いてよい。共有キャッシュには載せない
-    "cache-control": "private, max-age=31536000, immutable",
+    // 確かめずに使い回させると、ログアウトした後もブラウザに残った添付が見られる。
+    // 毎回ここを通して持ち主かどうかを確かめ、変わっていなければ 304 で済ませる
+    "cache-control": "private, no-cache",
     "x-content-type-options": "nosniff",
   });
   // 画像を直に開いたときも、ページとしては何も動かさない（PDF は Chrome のビューアが動かなくなるので付けない）

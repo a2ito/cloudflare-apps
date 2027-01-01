@@ -81,7 +81,8 @@ describe("GET /api/attachments/[id]", () => {
     expect(res.headers.get("content-disposition")).toContain(
       "filename*=UTF-8''%E7%94%BB%E9%9D%A2.png",
     );
-    expect(res.headers.get("cache-control")).toContain("private");
+    // ログアウトした後に、確かめずに使い回されないこと
+    expect(res.headers.get("cache-control")).toBe("private, no-cache");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("content-security-policy")).toContain("sandbox");
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(
@@ -93,6 +94,9 @@ describe("GET /api/attachments/[id]", () => {
     const etag = (await get("1")).headers.get("etag")!;
     const res = await get("1", testUser, { "if-none-match": etag });
     expect(res.status).toBe(304);
+    // 手元に残っていても、本人だと確かめられなければ使わせない
+    const headers = { "if-none-match": etag };
+    expect((await get("1", null, headers)).status).toBe(401);
   });
 
   it("他人の添付は 404", async () => {

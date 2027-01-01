@@ -25,6 +25,9 @@ export type Props = InferProps<typeof loader>;
 /** ログイン済みなら記録の画面へ。better-auth が付けて戻すエラーコードを文言にする */
 export const loader = defineHandler(async (c) => {
   if (await requireUser(c)) return c.redirect("/");
+  // 以前は添付を 1 年間ブラウザに持たせていた。ログアウトのほか、期限切れや許可リストから外れた人も
+  // ここに来るので、残っている添付を捨てさせる
+  c.header("clear-site-data", '"cache"');
   const error = c.req.query("error");
   return {
     message: error ? (ERROR_MESSAGES[error] ?? ERROR_MESSAGES.Default) : null,

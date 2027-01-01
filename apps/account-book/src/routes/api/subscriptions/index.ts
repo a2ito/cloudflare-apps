@@ -3,7 +3,10 @@ import { asc, eq } from "drizzle-orm";
 import { categories, subscriptions } from "@/db/schema";
 import { authorize } from "@/server/api";
 import { parseSubscriptionInput } from "@/lib/subscriptionInput";
-import { postDueSubscriptionExpenses, todayInJst } from "@/lib/subscriptions";
+import { postGroupExpensesAfterSave } from "@/lib/subscriptions";
+
+/** 普通の使い方では届かない。毎日の計上が 1 回の実行で終わる数に抑える */
+const MAX_SUBSCRIPTIONS_PER_GROUP = 100;
 
 /** 自グループのサブスク一覧をカテゴリ名つきで返す */
 export const GET = defineHandler(async (c) => {
@@ -51,12 +54,23 @@ export const POST = defineHandler(async (c) => {
   }
 
   try {
+    const count = await db.$count(
+      subscriptions,
+      eq(subscriptions.groupId, groupId),
+    );
+    if (count >= MAX_SUBSCRIPTIONS_PER_GROUP) {
+      return Response.json(
+        { error: "too-many-subscriptions" },
+        { status: 400 },
+      );
+    }
+
     const created = await db
       .insert(subscriptions)
       .values({ ...input.value, groupId })
       .returning({ id: subscriptions.id });
 
-    await postDueSubscriptionExpenses(db, todayInJst(new Date()), groupId);
+    await postGroupExpensesAfterSave(db, groupId);
 
     return Response.json(created[0], { status: 201 });
   } catch (err) {

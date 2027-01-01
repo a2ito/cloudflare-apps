@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { sql } from "drizzle-orm";
+import { isRegisteredUser } from "@/server/registration";
 import { getDb } from "@/db";
 import { users } from "@/db/schema";
 import { getEnv, requireEnvString } from "@/lib/cloudflare";
@@ -124,13 +125,21 @@ export async function handleGoogleCallback(
 
 /**
  * セッションからユーザの id（users.id）を返す。未ログイン・期限切れ・改ざんは null。
+ * セッションは Cookie に載っていて取り消せないため、登録（users の行とメールアドレス）が
+ * いまも同じかを毎回確かめる。登録を消した人や、メールを差し替えた元の人をここで締め出す。
  * グループに所属しているかは見ない（呼び出し側が見る）。
  */
 export async function getSessionUser(headers: Headers): Promise<string | null> {
   const auth = await getAuth();
   const session = await auth.api.getSession({ headers });
   const uid = session?.user.uid;
-  return typeof uid === "string" && uid !== "" ? uid : null;
+  if (!session || typeof uid !== "string" || uid === "") return null;
+  const isRegistered = await isRegisteredUser(
+    await getDb(),
+    uid,
+    session.user.email,
+  );
+  return isRegistered ? uid : null;
 }
 
 /** better-auth の応答の Set-Cookie を引き継いで、location へリダイレクトする */

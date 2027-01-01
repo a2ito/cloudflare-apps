@@ -48,10 +48,30 @@ export const dueDates = (rule: BillingRule, today: string): string[] => {
   return candidates.filter((d) => d >= rule.startDate && d <= today);
 };
 
+// 1 行に変数を 6 個使う。D1 は 1 文に 100 個までなので、16 行を超える前に文を分ける
+const ROWS_PER_INSERT = 15;
+
+/**
+ * 登録・更新の直後に、そのグループの分を計上する。失敗は投げずにログに残す。
+ * サブスク自体はもう保存できているので、エラーを返すと利用者がやり直して二重に登録してしまう。
+ * 計上できなかった分は、毎日の Cron がもう一度試す。
+ */
+export const postGroupExpensesAfterSave = async (
+  db: DrizzleD1Database,
+  groupId: string,
+): Promise<void> => {
+  try {
+    await postDueSubscriptionExpenses(db, todayInJst(new Date()), groupId);
+  } catch (error) {
+    console.error("サブスクの保存後の計上に失敗しました", error);
+  }
+};
+
 /**
  * 有効なサブスクのうち請求日を迎えたものを支出として計上する。
  * (subscription_id, date) の一意制約で、何度呼んでも二重には入らない。
  * groupId を渡すとそのグループだけを対象にする。
+ * 入らない行があってもほかの行は計上し、失敗は最後にまとめて投げる。
  */
 export const postDueSubscriptionExpenses = async (
   db: DrizzleD1Database,
@@ -77,13 +97,38 @@ export const postDueSubscriptionExpenses = async (
     })),
   );
 
-  if (values.length === 0) return 0;
+  const insert = async (rows: typeof values): Promise<number> => {
+    const inserted = await db
+      .insert(expenses)
+      .values(rows)
+      .onConflictDoNothing()
+      .returning({ id: expenses.id });
+    return inserted.length;
+  };
 
-  const inserted = await db
-    .insert(expenses)
-    .values(values)
-    .onConflictDoNothing()
-    .returning({ id: expenses.id });
+  let posted = 0;
+  const errors: unknown[] = [];
+  for (let i = 0; i < values.length; i += ROWS_PER_INSERT) {
+    const chunk = values.slice(i, i + ROWS_PER_INSERT);
+    try {
+      posted += await insert(chunk);
+    } catch {
+      // 1 行でも入らないと文ごと失敗する。1 行ずつ入れ直して、入らない行だけを残す
+      for (const row of chunk) {
+        try {
+          posted += await insert([row]);
+        } catch (error) {
+          errors.push(error);
+        }
+      }
+    }
+  }
+  if (errors.length > 0) {
+    throw new AggregateError(
+      errors,
+      `サブスクの計上に一部失敗しました（計上できたのは ${posted} 件）`,
+    );
+  }
 
-  return inserted.length;
+  return posted;
 };

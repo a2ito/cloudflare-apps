@@ -7,6 +7,14 @@ import {
   it,
   vi,
 } from "vitest";
+import { sql } from "drizzle-orm";
+import * as schema from "@/db/schema";
+import {
+  ADMIN_PAGE_SIZE,
+  MAX_BODY_BYTES,
+  MAX_GROUP_EXPENSES,
+  MAX_GROUP_MEMBERS,
+} from "@/lib/limits";
 import { fakeContext, testAdmin } from "@/test/context";
 import { createTestEnv, type TestEnv } from "@/test/d1";
 
@@ -663,5 +671,167 @@ describe("管理画面", () => {
         )
       ).message,
     ).toBe("ログインに失敗しました。もう一度お試しください");
+  });
+});
+
+describe("ログイン無しの書き込みの上限", () => {
+  const insertGroup = async (id: string, currency = "JPY", at = 0) =>
+    t.db.insert(schema.groups).values({
+      id,
+      name: id,
+      currency,
+      createdAt: new Date(at),
+    });
+  const insertExpenses = async (groupId: string, count: number) => {
+    await t.db.insert(schema.members).values({
+      id: `${groupId}-m`,
+      groupId,
+      name: "太郎",
+      createdAt: new Date(0),
+    });
+    // 1 文の変数の上限（100 個）を超えないよう、数を数える CTE で一度に入れる
+    await t.db.run(sql`
+      with recursive n(i) as (select 1 union all select i + 1 from n where i < ${count})
+      insert into expenses (id, group_id, payer_id, amount, currency, description, created_at)
+      select ${groupId} || '-' || i, ${groupId}, ${`${groupId}-m`}, 1, 'JPY', '', i from n`);
+    await t.db.run(sql`
+      insert into expense_participants (expense_id, member_id, weight)
+      select id, payer_id, 10 from expenses where group_id = ${groupId}`);
+  };
+
+  it("継承された名前は通貨として受け付けない", async () => {
+    const response = await run(
+      home.actions.create,
+      fakeContext({
+        body: { name: "x", currency: "constructor", currencies: ["USD"] },
+      }),
+    );
+    expect(response?.status).toBe(422);
+    expect(await t.db.query.groups.findMany()).toHaveLength(0);
+  });
+
+  it("不正な通貨のグループがすでにあっても、管理画面は開ける", async () => {
+    await insertGroup("bad", "constructor");
+    await t.db.insert(schema.exchangeRates).values({
+      groupId: "bad",
+      currency: "USD",
+      rate: "1",
+      updatedAt: new Date(0),
+    });
+    await insertExpenses("bad", 1);
+    await t.db.update(schema.expenses).set({ currency: "USD" });
+
+    const list = await load(adminHome.loader, fakeContext({ user: testAdmin }));
+    expect(list.rows).toHaveLength(1);
+    const detail = await load(
+      adminGroup.loader,
+      fakeContext({ user: testAdmin, params: { id: "bad" } }),
+    );
+    expect(detail).not.toBeInstanceOf(Response);
+  });
+
+  it("立替が 100 件を超えても画面を開ける", async () => {
+    await insertGroup("many");
+    await insertExpenses("many", 150);
+    const data = await view("many");
+    expect(data.expenses).toHaveLength(150);
+    expect(data.expenses.every((e) => e.participants.length === 1)).toBe(true);
+  });
+
+  it("立替は上限の件数までしか足せない", async () => {
+    await insertGroup("full");
+    await insertExpenses("full", MAX_GROUP_EXPENSES);
+    const response = await call(groupPage.actions.addExpense, "full", {
+      payerId: "full-m",
+      amount: "1",
+      currency: "JPY",
+      participantIds: ["full-m"],
+    });
+    expect(response?.status).toBe(422);
+    expect(await response?.text()).toBe(
+      `立替は ${MAX_GROUP_EXPENSES} 件までです`,
+    );
+  });
+
+  it("メンバーは上限の人数までしか足せない", async () => {
+    await insertGroup("crowd");
+    await t.db.run(sql`
+      with recursive n(i) as (select 1 union all select i + 1 from n where i < ${MAX_GROUP_MEMBERS})
+      insert into members (id, group_id, name, created_at) select 'm' || i, 'crowd', 'x', i from n`);
+    const response = await call(groupPage.actions.addMember, "crowd", {
+      name: "太郎",
+    });
+    expect(response?.status).toBe(422);
+  });
+
+  it("管理画面の一覧は新しい順にページで分ける", async () => {
+    for (let i = 1; i <= ADMIN_PAGE_SIZE + 1; i++)
+      await insertGroup(`g${i}`, "JPY", i);
+    const page = async (query?: Record<string, string>) =>
+      load(adminHome.loader, fakeContext({ user: testAdmin, query }));
+    const ids = (data: Record<string, unknown>) =>
+      (data.rows as { id: string }[]).map((r) => r.id);
+
+    const first = await page();
+    expect(first).toMatchObject({
+      total: ADMIN_PAGE_SIZE + 1,
+      page: 1,
+      pageCount: 2,
+    });
+    expect(ids(first)).toHaveLength(ADMIN_PAGE_SIZE);
+    expect(ids(first)[0]).toBe(`g${ADMIN_PAGE_SIZE + 1}`);
+    expect(ids(await page({ page: "2" }))).toEqual(["g1"]);
+    // 範囲の外・数でない値でも開ける
+    expect(await page({ page: "99" })).toMatchObject({ page: 2 });
+    expect(await page({ page: "abc" })).toMatchObject({ page: 1 });
+  });
+
+  it("割り勘対象が多くても保存・編集でき、重複した指定は 1 人にまとめる", async () => {
+    await insertGroup("big");
+    await t.db.run(sql`
+      with recursive n(i) as (select 1 union all select i + 1 from n where i < ${MAX_GROUP_MEMBERS})
+      insert into members (id, group_id, name, created_at) select 'b' || i, 'big', 'x', i from n`);
+    const everyone = Array.from(
+      { length: MAX_GROUP_MEMBERS },
+      (_, i) => `b${i + 1}`,
+    );
+    const expense = { payerId: "b1", amount: "100", currency: "JPY" };
+
+    const added = await call(groupPage.actions.addExpense, "big", {
+      ...expense,
+      participantIds: everyone,
+    });
+    expect(succeeded(added)).toBe(true);
+    const [saved] = (await view("big")).expenses;
+    expect(saved.participants).toHaveLength(MAX_GROUP_MEMBERS);
+
+    const updated = await call(groupPage.actions.updateExpense, "big", {
+      ...expense,
+      expenseId: saved.id,
+      participantIds: ["b1", "b1", "b2"],
+    });
+    expect(succeeded(updated)).toBe(true);
+    expect((await view("big")).expenses[0].participants).toHaveLength(2);
+  });
+
+  it("継承された名前を傾斜つきの割り勘対象に送っても 422", async () => {
+    await insertGroup("w");
+    const response = await call(groupPage.actions.addExpense, "w", {
+      payerId: "x",
+      amount: "1",
+      currency: "JPY",
+      weighted: true,
+      participantIds: ["constructor"],
+    });
+    expect(response?.status).toBe(422);
+  });
+
+  it("大きすぎる本文は 422", async () => {
+    const response = await run(
+      home.actions.create,
+      fakeContext({ body: { name: "a".repeat(MAX_BODY_BYTES) } }),
+    );
+    expect(response?.status).toBe(422);
+    expect(await response?.text()).toBe("送信された内容が大きすぎます");
   });
 });

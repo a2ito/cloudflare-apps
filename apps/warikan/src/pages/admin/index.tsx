@@ -4,13 +4,19 @@ import { formatDateTime } from "@/lib/admin-summary";
 import { formatAmount } from "@/lib/currency";
 import type { Props } from "./index.server";
 
-export default function AdminPage({ email, rows }: Props) {
+export default function AdminPage({
+  email,
+  rows,
+  total,
+  page,
+  pageCount,
+}: Props) {
   return (
     <div className="space-y-6">
       <AdminHeader email={email} />
 
       <section className="bg-white rounded-2xl shadow-sm border border-black/5 p-5">
-        <h2 className="font-semibold mb-3">グループ（{rows.length} 件）</h2>
+        <h2 className="font-semibold mb-3">グループ（{total} 件）</h2>
         {rows.length === 0 ? (
           <p className="text-sm text-black/40">グループはまだありません。</p>
         ) : (
@@ -48,6 +54,33 @@ export default function AdminPage({ email, rows }: Props) {
               </li>
             ))}
           </ul>
+        )}
+        {pageCount > 1 && (
+          <nav className="mt-4 flex items-center justify-between text-sm">
+            {page > 1 ? (
+              <Link
+                href={`/admin?page=${page - 1}`}
+                className="text-emerald-700"
+              >
+                前へ
+              </Link>
+            ) : (
+              <span />
+            )}
+            <span className="text-black/50">
+              {page} / {pageCount} ページ
+            </span>
+            {page < pageCount ? (
+              <Link
+                href={`/admin?page=${page + 1}`}
+                className="text-emerald-700"
+              >
+                次へ
+              </Link>
+            ) : (
+              <span />
+            )}
+          </nav>
         )}
       </section>
     </div>

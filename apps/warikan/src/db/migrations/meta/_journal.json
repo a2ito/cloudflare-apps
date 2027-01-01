@@ -22,6 +22,13 @@
       "when": 1791109226249,
       "tag": "0002_weighted_split",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1798789751037,
+      "tag": "20270101074911_redundant_celestials",
+      "breakpoints": true
     }
   ]
 }

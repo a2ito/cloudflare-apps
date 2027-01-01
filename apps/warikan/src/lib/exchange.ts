@@ -7,9 +7,13 @@ import { getCurrency } from "./currency";
 export const RATE_MAX_DECIMALS = 10;
 // レートの整数部の最大桁数（1 BTC 相当でも収まる程度）
 const RATE_MAX_INT_DIGITS = 9;
+// 入力そのものの長さの上限。桁数は 0 を落としてから数えるので、先に全体の長さで断る
+// （長い 0 の並びを正規表現に渡すと、長さの 2 乗の時間がかかる）
+export const RATE_MAX_INPUT_LENGTH = 40;
 
 // 入力文字列を正規化したレート文字列にする。不正・0 以下なら null。
 export function parseRate(input: string): string | null {
+  if (input.length > RATE_MAX_INPUT_LENGTH) return null;
   const trimmed = input.trim().replace(/,/g, "");
   const match = /^(\d+)(?:\.(\d+))?$/.exec(trimmed);
   if (!match) return null;

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { isCurrencyCode } from "./currency";
 import { MAX_GROUP_CURRENCIES } from "./group-currencies";
+import { MAX_GROUP_MEMBERS } from "./limits";
 import { DEFAULT_WEIGHT, parseWeight } from "./weight";
 import { UserError } from "./user-error";
 
@@ -43,7 +44,8 @@ const expenseSchema = z.object({
   description: z.string().trim().max(100).optional().default(""),
   participantIds: z
     .array(z.string())
-    .min(1, "割り勘対象を1人以上選択してください"),
+    .min(1, "割り勘対象を1人以上選択してください")
+    .max(MAX_GROUP_MEMBERS, "割り勘対象が多すぎます"),
   // 傾斜をつけるか。外れていれば weights は使わず全員 1 倍（均等割り）にする
   weighted: z.boolean().optional().default(false),
   // メンバー ID ごとの倍率の入力（傾斜をつけるときだけ）
@@ -101,9 +103,14 @@ export type ExpenseInput = {
  */
 export function parseExpense(body: unknown): ExpenseInput {
   const data = parse(expenseSchema, body);
-  const participants = data.participantIds.map((memberId) => {
+  // 同じ人が重なっていると主キーの重複で保存に失敗するので、1 人にまとめる
+  const participants = [...new Set(data.participantIds)].map((memberId) => {
     if (!data.weighted) return { memberId, weight: DEFAULT_WEIGHT };
-    const weight = parseWeight(data.weights[memberId] ?? "");
+    // `data.weights[memberId]` だと、継承している名前（constructor など）で関数を拾う
+    const input = Object.hasOwn(data.weights, memberId)
+      ? data.weights[memberId]
+      : "";
+    const weight = parseWeight(input);
     if (weight === null) {
       throw new UserError(
         "傾斜は 0.5 から 10 までの 0.5 刻みで入力してください",

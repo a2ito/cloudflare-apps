@@ -5,6 +5,8 @@
  */
 declare namespace Cloudflare {
   interface Env {
+    // グループの作成の回数の上限（void.config.ts の cloudflare.ratelimits）
+    CREATE_RATE_LIMITER: RateLimit;
     // var（void.config.ts の cloudflare.vars）
     BETTER_AUTH_URL: string;
     // secret（src/env.ts）

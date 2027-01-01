@@ -41,6 +41,7 @@ function fakeDeps(
     /** 解放後の canvas の大きさ */
     releasedSizes: [] as { width: number; height: number }[],
     drawnSizes: [] as { width: number; height: number }[],
+    fills: [] as { color: unknown; width: number; height: number }[],
   };
 
   const canvases: CanvasLike[] = [];
@@ -82,6 +83,10 @@ function fakeDeps(
           options.noContext
             ? null
             : {
+                fillStyle: "#000",
+                fillRect(_x, _y, width, height) {
+                  state.fills.push({ color: this.fillStyle, width, height });
+                },
                 drawImage: (_img, _dx, _dy, dw, dh) =>
                   void state.drawnSizes.push({ width: dw, height: dh }),
               },
@@ -222,6 +227,34 @@ describe("shrinkImage", () => {
     expect(state.createdCanvases).toBe(0);
     expect(state.closedBitmaps).toBe(1);
   });
+
+  it("JPEG にすると透過が黒くなるので、先に白で塗る", async () => {
+    const { deps, state } = fakeDeps({ width: 4000, height: 3000 });
+    await shrinkImage(fakeFile("window.png", "image/png"), deps);
+    expect(state.fills).toEqual([{ color: "#fff", width: 1600, height: 1200 }]);
+  });
+
+  it.each([
+    "Exif\0\0",
+    "eXIf",
+    "EXIF",
+    "Raw profile type exif",
+    "http://ns.adobe.com/xap/1.0/",
+    "XML:com.adobe.xmp",
+    "XMP ",
+    '<x:xmpmeta xmlns:x="adobe:ns:meta/">',
+  ])(
+    "小さくても、位置情報が入りうるメタデータがあれば描き直す: %j",
+    async (marker) => {
+      const { deps, state } = fakeDeps({ width: 800, height: 600 });
+      const file = new File([new Uint8Array(100), marker], "home.jpg", {
+        type: "image/jpeg",
+      });
+      const out = await shrinkImage(file, deps);
+      expect(out).not.toBe(file);
+      expect(state.createdCanvases).toBe(1);
+    },
+  );
 
   it("縮小しきれなければ原本を送らずエラーにする", async () => {
     // 原本をそのまま送るとサーバの上限に当たり、分かりにくい失敗になる

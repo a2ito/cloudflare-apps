@@ -75,4 +75,10 @@ describe("Service Worker", () => {
   it("旧版のキャッシュ名（tabilog-v1）を使い回さない（古い /offline を捨てるため）", () => {
     expect(sw).not.toContain('"tabilog-v1"');
   });
+
+  it("案内ページは Cookie を付けずに取る（ログイン中の人の名前を残さないため）", () => {
+    expect(sw).toContain('new Request(OFFLINE_URL, { credentials: "omit" })');
+    expect(sw).not.toContain("addAll(");
+    expect(sw).not.toContain('"tabilog-v2"');
+  });
 });

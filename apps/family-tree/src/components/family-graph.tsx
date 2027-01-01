@@ -101,7 +101,11 @@ function usePrefersDark(): boolean {
 }
 
 // @xyflow/react v13 から padding の数値はピクセル扱い。v12 の 0.2 に当たる割合（約 8.3%）を単位付きで渡す
-const FIT_VIEW_OPTIONS = { padding: "8%", maxZoom: 1.2, duration: 300 } as const;
+const FIT_VIEW_OPTIONS = {
+  padding: "8%",
+  maxZoom: 1.2,
+  duration: 300,
+} as const;
 
 type FamilyGraphProps = {
   persons: Person[];

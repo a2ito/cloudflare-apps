@@ -1,4 +1,5 @@
 import { graphlib, layout as runDagre } from "@dagrejs/dagre";
+import { edgesForLayout } from "./layout-ranks";
 import type { ParentLink, PartnerLink } from "./relations";
 
 /**
@@ -158,12 +159,17 @@ export function layoutFamily(
       height: PERSON_HEIGHT,
     });
   }
-  for (const { parentId, childId } of validParents) {
+  const blockEdges = validParents.flatMap(({ parentId, childId }) => {
     const from = blockOf.get(parentId);
     const to = blockOf.get(childId);
     // 同じまとまりの中の親子（親の再婚相手と子が結ばれた場合など）は段を分けられないので渡さない
-    if (from && to && from !== to) g.setEdge(from.id, to.id, { minlen: 1 });
-  }
+    return from && to && from !== to ? [{ from: from.id, to: to.id }] : [];
+  });
+  for (const { from, to } of edgesForLayout(
+    blocks.map((b) => b.id),
+    blockEdges,
+  ))
+    g.setEdge(from, to, { minlen: 1 });
   runDagre(g);
 
   const blockCenter = (block: Block) => g.node(block.id) as Point;

@@ -22,15 +22,20 @@ export const GET = defineHandler(async (c) => {
   if (!photo) return c.text("Not Found", 404);
 
   const env = await getEnv();
-  const object = await env.PHOTOS_BUCKET.get(objectKey);
+  const object = await env.PHOTOS_BUCKET.get(objectKey, {
+    onlyIf: c.req.raw.headers,
+  });
   if (!object) return c.text("Not Found", 404);
 
   const headers = new Headers();
   object.writeHttpMetadata(headers);
   headers.set("etag", object.httpEtag);
-  // キーは UUID で中身は入れ替わらないので長く持たせてよい。ただし共有キャッシュには載せない
-  headers.set("cache-control", "private, max-age=31536000, immutable");
+  // 確かめずに使い回させると、ログアウトした後もブラウザに残った写真が見られる。
+  // 毎回ここを通して持ち主かどうかを確かめ、変わっていなければ 304 で済ませる
+  headers.set("cache-control", "private, no-cache");
   // 保存できるのは画像だけ（validatePhotos）。それでも中身を画像以外として読み替えさせない
   headers.set("x-content-type-options", "nosniff");
+  // onlyIf の条件に合わなかった（If-None-Match が一致した）ときは本文が無い
+  if (!("body" in object)) return new Response(null, { status: 304, headers });
   return new Response(object.body, { headers });
 });

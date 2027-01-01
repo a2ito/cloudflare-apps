@@ -47,9 +47,10 @@ beforeEach(async () => {
 });
 
 type Handler = (c: never) => Promise<Response>;
-function get(objectKey: string, userId: number | null = 1) {
+function get(objectKey: string, userId: number | null = 1, etag?: string) {
   const user = userId === null ? null : { ...testUser, id: userId };
   const c = fakeContext({ user, params: { key: objectKey } });
+  if (etag) c.req.raw.headers.set("if-none-match", etag);
   return (GET as unknown as Handler)(c as never);
 }
 
@@ -58,11 +59,21 @@ describe("GET /api/photos", () => {
     const res = await get(key);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/jpeg");
-    expect(res.headers.get("cache-control")).toMatch(/^private/);
+    // ログアウトした後に、確かめずに使い回されないこと
+    expect(res.headers.get("cache-control")).toBe("private, no-cache");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(
       new Uint8Array([1, 2, 3]),
     );
+  });
+
+  it("変わっていなければ本文なしの 304。持ち主の確認は先に行う", async () => {
+    const etag = (await get(key)).headers.get("etag") ?? "";
+    const revalidated = await get(key, 1, etag);
+    expect(revalidated.status).toBe(304);
+    expect(await revalidated.text()).toBe("");
+    expect((await get(key, null, etag)).status).toBe(401);
+    expect((await get(key, 2, etag)).status).toBe(404);
   });
 
   it("未ログインは 401", async () => {

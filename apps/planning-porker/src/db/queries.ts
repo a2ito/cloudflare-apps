@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, lt, sql } from "drizzle-orm";
 import { MAX_ROOM_PARTICIPANTS } from "@/lib/limits";
 import { newNameError } from "@/lib/room-input";
 import type { RoomData } from "@/types/room";
@@ -15,10 +15,39 @@ import { participants, rooms, votes } from "./schema";
 export async function createRoom(db: Db): Promise<string> {
   // ID を知っていることが唯一の権限なので、短く切らない（総当たりで見つけられる）
   const id = crypto.randomUUID();
+  const now = new Date().toISOString();
   await db
     .insert(rooms)
-    .values({ id, createdAt: new Date().toISOString(), revealed: 0 });
+    .values({ id, createdAt: now, lastUsedAt: now, revealed: 0 });
   return id;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** ルームを消すまでの、使われない日数 */
+export const ROOM_EXPIRE_DAYS = 90;
+
+/** 最後に使った日時。列を足す前の版が作ったルームには入っていないので、作った日時で代える */
+const lastUsed = sql`coalesce(${rooms.lastUsedAt}, ${rooms.createdAt})`;
+
+/**
+ * 使われなくなったルームを、参加者と票ごと消し、消したルームの数を返す。
+ * 外部キーで繋がっていないので、ルームを先に消すと残りをたどれなくなる。batch は途中で失敗すると全部戻る。
+ */
+export async function deleteExpiredRooms(db: Db, now: Date): Promise<number> {
+  const cutoff = new Date(
+    now.getTime() - ROOM_EXPIRE_DAYS * DAY_MS,
+  ).toISOString();
+  const expired = db
+    .select({ id: rooms.id })
+    .from(rooms)
+    .where(lt(lastUsed, cutoff));
+  const [, , deleted] = await db.batch([
+    db.delete(votes).where(inArray(votes.roomId, expired)),
+    db.delete(participants).where(inArray(participants.roomId, expired)),
+    db.delete(rooms).where(lt(lastUsed, cutoff)).returning({ id: rooms.id }),
+  ]);
+  return deleted.length;
 }
 
 /**
@@ -35,6 +64,7 @@ export async function getRoomData(
     .where(eq(rooms.id, roomId))
     .limit(1);
   if (!room) return null;
+  await touchRoom(db, room);
 
   const participantRows = await db
     .select()
@@ -58,6 +88,23 @@ export async function getRoomData(
     voted: cast.map(([name]) => name),
     votes: revealed ? Object.fromEntries(cast) : {},
   };
+}
+
+/**
+ * 使われたことを記録する。操作の後も画面はここを通って読み直すので、読むときだけ記録すれば足りる。
+ * 画面は 3 秒ごとに読み直すので、書き込みは 1 日 1 回に抑える。
+ */
+async function touchRoom(
+  db: Db,
+  room: { id: string; lastUsedAt: string | null },
+): Promise<void> {
+  const now = new Date();
+  const yesterday = new Date(now.getTime() - DAY_MS).toISOString();
+  if (room.lastUsedAt !== null && room.lastUsedAt > yesterday) return;
+  await db
+    .update(rooms)
+    .set({ lastUsedAt: now.toISOString() })
+    .where(eq(rooms.id, room.id));
 }
 
 async function roomExists(db: Db, roomId: string): Promise<boolean> {

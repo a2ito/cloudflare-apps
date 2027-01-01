@@ -1,5 +1,6 @@
 import { useRouter } from "@void/react";
 import { useEffect, useState } from "react";
+import { refreshUnlessSending } from "@/lib/sending";
 
 /**
  * 準リアルタイムの更新。他の人の操作は、一定間隔で画面（loader）を読み直して拾う。
@@ -25,7 +26,7 @@ export function PollingRefresher({
 
     const tick = () => {
       setPolling(true);
-      void router.refresh();
+      refreshUnlessSending(() => router.refresh());
       setTimeout(() => setPolling(false), 400);
     };
     const start = () => {
@@ -41,7 +42,7 @@ export function PollingRefresher({
         stop();
       } else {
         // 見ていなかった間の変化をすぐ拾ってから、定期更新を再開する
-        void router.refresh();
+        refreshUnlessSending(() => router.refresh());
         start();
       }
     };

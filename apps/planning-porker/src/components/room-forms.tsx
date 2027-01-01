@@ -3,22 +3,25 @@ import { useState, useSyncExternalStore } from "react";
 import {
   clearStoredNames,
   readStoredName,
+  readStoredVote,
   saveStoredName,
+  saveStoredVote,
   subscribeStoredNames,
 } from "@/lib/stored-name";
 import { MAX_NAME_LENGTH } from "@/lib/limits";
+import { whileSending } from "@/lib/sending";
 import { useHydrated } from "@/lib/use-hydrated";
-import { voteOf } from "@/lib/votes";
 
 type Props = {
   roomId: string;
   revealed?: boolean;
-  roomVotes: Record<string, number | null>;
+  /** 投票を済ませた人の名前 */
+  voted: string[];
 };
 
 const CARDS = [1, 2, 3, 5, 8, 13, 21];
 
-export function RoomForms({ roomId, revealed = false, roomVotes }: Props) {
+export function RoomForms({ roomId, revealed = false, voted }: Props) {
   const router = useRouter();
   const hydrated = useHydrated();
   // 名前は localStorage に置くだけ（ブラウザでしか読めないので、ハイドレーション後に入る）
@@ -27,14 +30,22 @@ export function RoomForms({ roomId, revealed = false, roomVotes }: Props) {
     () => readStoredName(roomId),
     () => null,
   );
+  // 自分の票の値は Reveal までサーバーから返らないので、選んだカードをブラウザに覚えておく
+  const storedVote = useSyncExternalStore(
+    subscribeStoredNames,
+    () => readStoredVote(roomId),
+    () => null,
+  );
   // 押した直後の選択。サーバーの画面が読み直されるまでの間だけ使い、その後はサーバーの値に従う
   const [optimistic, setOptimistic] = useState<number | null | undefined>(
     undefined,
   );
   const [joining, setJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
+  const [voteError, setVoteError] = useState<string | null>(null);
 
-  const serverVote = name ? (voteOf(roomVotes, name) ?? null) : null;
+  // 再投票が始まるとサーバーの票は消える。覚えている値は、投票済みのときだけ使う
+  const serverVote = name && voted.includes(name) ? storedVote : null;
   const selected = optimistic !== undefined ? optimistic : serverVote;
 
   /** アクションを呼ぶ。断られたら画面を読み直して実際の状態に戻す */
@@ -42,10 +53,9 @@ export function RoomForms({ roomId, revealed = false, roomVotes }: Props) {
     path: "join" | "vote" | "unvote" | "leave",
     data: Record<string, unknown>,
   ): Promise<boolean> => {
-    const reply = await action(`/room/[id]?${path}`, {
-      params: { id: roomId },
-      data,
-    });
+    const reply = await whileSending(() =>
+      action(`/room/[id]?${path}`, { params: { id: roomId }, data }),
+    );
     if (!reply.ok) await router.refresh();
     return reply.ok;
   };
@@ -75,9 +85,18 @@ export function RoomForms({ roomId, revealed = false, roomVotes }: Props) {
     if (!name) return;
     const next = selected === value ? null : value;
     setOptimistic(next);
+    setVoteError(null);
     try {
-      if (next === null) await call("unvote", { name });
-      else await call("vote", { name, value: next });
+      const ok =
+        next === null
+          ? await call("unvote", { name })
+          : await call("vote", { name, value: next });
+      if (ok) saveStoredVote(roomId, next);
+    } catch (error) {
+      // 届いたかどうか分からないので、どのカードも選んでいない表示にして選び直してもらう
+      console.error("投票を送れませんでした", error);
+      saveStoredVote(roomId, null);
+      setVoteError("送れませんでした。もう一度カードを選んでください");
     } finally {
       setOptimistic(undefined);
     }
@@ -170,6 +189,11 @@ export function RoomForms({ roomId, revealed = false, roomVotes }: Props) {
                 );
               })}
             </div>
+            {voteError && (
+              <p role="alert" className="text-center text-sm text-red-600">
+                {voteError}
+              </p>
+            )}
           </div>
 
           {/* 退出 */}

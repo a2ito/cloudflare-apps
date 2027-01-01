@@ -13,14 +13,18 @@ import { participants, rooms, votes } from "./schema";
  */
 
 export async function createRoom(db: Db): Promise<string> {
-  const id = crypto.randomUUID().slice(0, 8);
+  // ID を知っていることが唯一の権限なので、短く切らない（総当たりで見つけられる）
+  const id = crypto.randomUUID();
   await db
     .insert(rooms)
     .values({ id, createdAt: new Date().toISOString(), revealed: 0 });
   return id;
 }
 
-/** 画面が見る形（RoomData）に整形する。value が null の票は未投票として返さない */
+/**
+ * 画面が見る形（RoomData）に整形する。value が null の票は未投票として扱う。
+ * 票の値は Reveal するまで返さない。画面で隠すだけだと、応答を見れば先に分かってしまう。
+ */
 export async function getRoomData(
   db: Db,
   roomId: string,
@@ -41,17 +45,18 @@ export async function getRoomData(
     .from(votes)
     .where(eq(votes.roomId, roomId));
 
-  const voteMap: Record<string, number> = {};
-  for (const v of voteRows) {
-    if (v.value !== null) voteMap[v.participantName] = v.value;
-  }
+  const cast = voteRows.flatMap((v) =>
+    v.value === null ? [] : [[v.participantName, v.value] as const],
+  );
+  const revealed = Boolean(room.revealed);
 
   return {
     id: room.id,
     createdAt: room.createdAt,
-    revealed: Boolean(room.revealed),
+    revealed,
     participants: participantRows.map((p) => p.name),
-    votes: voteMap,
+    voted: cast.map(([name]) => name),
+    votes: revealed ? Object.fromEntries(cast) : {},
   };
 }
 

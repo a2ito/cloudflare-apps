@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import {
   afterAll,
   beforeAll,
@@ -7,8 +8,14 @@ import {
   it,
   vi,
 } from "vitest";
-import { castVote, createRoom, getRoomData, joinRoom } from "@/db/queries";
-import { participants, votes } from "@/db/schema";
+import {
+  castVote,
+  createRoom,
+  getRoomData,
+  joinRoom,
+  revealRoom,
+} from "@/db/queries";
+import { participants, rooms, votes } from "@/db/schema";
 import {
   MAX_BODY_BYTES,
   MAX_NAME_LENGTH,
@@ -20,6 +27,17 @@ import { createTestEnv, type TestEnv } from "@/test/d1";
 let t: TestEnv;
 vi.mock("@/db", () => ({ getDb: async () => t.db }));
 
+const rateLimit = vi.hoisted(() => ({ success: true, keys: [] as string[] }));
+vi.mock("@/lib/cloudflare", () => ({
+  getEnv: async () => ({
+    CREATE_RATE_LIMITER: {
+      limit: async ({ key }: { key: string }) => {
+        rateLimit.keys.push(key);
+        return { success: rateLimit.success };
+      },
+    },
+  }),
+}));
 const index = await import("@/pages/index.server");
 const room = await import("@/pages/room/[id].server");
 
@@ -38,12 +56,24 @@ beforeAll(async () => {
 afterAll(() => t.dispose());
 beforeEach(() => t.truncate());
 
+/** 保存されている票。getRoomData は Reveal するまで値を返さないので、表を直に読む */
+const storedVotes = async (
+  roomId: string,
+): Promise<Record<string, number | null>> =>
+  Object.fromEntries(
+    (await t.db.select().from(votes).where(eq(votes.roomId, roomId))).map(
+      (v) => [v.participantName, v.value],
+    ),
+  );
+
 describe("トップ", () => {
   it("create は新しいルームを作ってその画面へ送る", async () => {
     const response = await run(index.actions.create, fakeContext({}));
     const location = response?.headers.get("location") ?? "";
     expect(response?.status).toBe(302);
-    expect(location).toMatch(/^\/room\/[0-9a-f]{8}$/);
+    expect(location).toMatch(
+      /^\/room\/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/,
+    );
     expect(await getRoomData(t.db, location.slice("/room/".length))).not.toBe(
       null,
     );
@@ -60,7 +90,7 @@ describe("ルームの loader", () => {
       { roomId: string; room: { participants: string[] } } | undefined;
     expect(props).toMatchObject({
       roomId: id,
-      room: { participants: ["alice"], votes: { alice: 5 }, revealed: false },
+      room: { participants: ["alice"], voted: ["alice"], revealed: false },
     });
   });
 
@@ -88,15 +118,19 @@ describe("ルームのアクション", () => {
     ).toBe(true);
     expect(await getRoomData(t.db, id)).toMatchObject({
       participants: ["alice"],
-      votes: { alice: 8 },
+      voted: ["alice"],
     });
 
     expect(succeeded(await run(room.actions.reveal, ctx(id)))).toBe(true);
-    expect((await getRoomData(t.db, id))?.revealed).toBe(true);
+    expect(await getRoomData(t.db, id)).toMatchObject({
+      revealed: true,
+      votes: { alice: 8 },
+    });
 
     expect(succeeded(await run(room.actions.reset, ctx(id)))).toBe(true);
     expect(await getRoomData(t.db, id)).toMatchObject({
       revealed: false,
+      voted: [],
       votes: {},
     });
 
@@ -110,7 +144,7 @@ describe("ルームのアクション", () => {
     await castVote(t.db, id, "alice", 3);
     await castVote(t.db, id, "bob", 5);
     await run(room.actions.unvote, ctx(id, { name: "alice" }));
-    expect((await getRoomData(t.db, id))?.votes).toEqual({ bob: 5 });
+    expect(await storedVotes(id)).toEqual({ bob: 5 });
   });
 
   it("入力の誤りは 422 で返し、何も書き込まない", async () => {
@@ -183,7 +217,7 @@ describe("ルームの行数の上限", () => {
         await run(room.actions.vote, ctx(id, { name: "p0", value: 8 })),
       ),
     ).toBe(true);
-    expect((await getRoomData(t.db, id))?.votes.p0).toBe(8);
+    expect((await storedVotes(id)).p0).toBe(8);
   });
 
   it("長い名前の新しい票は 422、制限より前から居る人は投票できる", async () => {
@@ -194,12 +228,42 @@ describe("ルームの行数の上限", () => {
 
     await t.db.insert(participants).values({ roomId: id, name, joinedAt: "" });
     expect(succeeded(await vote())).toBe(true);
-    expect((await getRoomData(t.db, id))?.votes[name]).toBe(3);
+    expect((await storedVotes(id))[name]).toBe(3);
   });
 
   it("大きすぎる本文は 422", async () => {
     const id = await createRoom(t.db);
     const body = { name: "a", padding: "a".repeat(MAX_BODY_BYTES) };
     expect((await run(room.actions.join, ctx(id, body)))?.status).toBe(422);
+  });
+});
+
+describe("票の秘密とルームの作成", () => {
+  it("Reveal するまで、票の値は返さず、誰が投票したかだけを返す", async () => {
+    const id = await createRoom(t.db);
+    await castVote(t.db, id, "alice", 8);
+    expect(await getRoomData(t.db, id)).toMatchObject({
+      voted: ["alice"],
+      votes: {},
+    });
+    await revealRoom(t.db, id);
+    expect(await getRoomData(t.db, id)).toMatchObject({
+      voted: ["alice"],
+      votes: { alice: 8 },
+    });
+  });
+
+  it("作成の回数が上限に達していたら 429 で、ルームは作らない", async () => {
+    rateLimit.success = false;
+    try {
+      const c = fakeContext({});
+      c.req.raw.headers.set("cf-connecting-ip", "192.0.2.1");
+      const response = await run(index.actions.create, c);
+      expect(response?.status).toBe(429);
+      expect(rateLimit.keys.at(-1)).toBe("192.0.2.1");
+      expect(await t.db.select().from(rooms)).toHaveLength(0);
+    } finally {
+      rateLimit.success = true;
+    }
   });
 });

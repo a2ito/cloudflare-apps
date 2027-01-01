@@ -50,6 +50,8 @@ npm run cf:build && ../../scripts/smoke-test.sh
   参加者を消すときは同じ条件で `votes` も消す（`leaveRoom`）。残すと幽霊の票が数えられる
 - 画面は loader が `RoomData`（`src/types/room.ts`）に整形した状態だけを見る。
   `votes` の `value` が null の行は未投票として返さない。`/api/room/[id]` も同じ整形を使う
+- **票の値（`votes`）は Reveal するまで返さない**。それまでは誰が投票したか（`voted`）だけを返す。
+  自分が選んだカードは `localStorage` に覚えて出す
 - 他の人の操作は `PollingRefresher` の 3 秒ごとの `router.refresh()`（loader の読み直し）で拾う。
   ポーリングは参加者が 2 人以上で、タブが表示されているときだけ回す。自分の操作は、アクションが
   成功すると Void が loader を読み直すので、画面側で取り直さない

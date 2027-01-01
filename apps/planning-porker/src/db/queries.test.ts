@@ -20,10 +20,20 @@ beforeAll(async () => {
 afterAll(() => t.dispose());
 beforeEach(() => t.truncate());
 
+/** 保存されている票。getRoomData は Reveal するまで値を返さないので、表を直に読む */
+const storedVotes = async (
+  roomId: string,
+): Promise<Record<string, number | null>> =>
+  Object.fromEntries(
+    (await t.db.select().from(votes).where(eq(votes.roomId, roomId))).map(
+      (v) => [v.participantName, v.value],
+    ),
+  );
+
 describe("ルームの作成と取得", () => {
-  it("8 文字の ID で作り、伏せた状態で参加者も票も無い", async () => {
+  it("推測できない長さの ID で作り、伏せた状態で参加者も票も無い", async () => {
     const id = await createRoom(t.db);
-    expect(id).toMatch(/^[0-9a-f]{8}$/);
+    expect(id).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
     expect(await getRoomData(t.db, id)).toMatchObject({
       id,
       revealed: false,
@@ -40,7 +50,8 @@ describe("ルームの作成と取得", () => {
     const id = await createRoom(t.db);
     await joinRoom(t.db, id, "alice");
     await t.db.insert(votes).values({ roomId: id, participantName: "alice" });
-    expect((await getRoomData(t.db, id))?.votes).toEqual({});
+    await revealRoom(t.db, id);
+    expect(await getRoomData(t.db, id)).toMatchObject({ voted: [], votes: {} });
   });
 });
 
@@ -67,11 +78,11 @@ describe("投票", () => {
     const id = await createRoom(t.db);
     await castVote(t.db, id, "alice", 3);
     await castVote(t.db, id, "alice", 8);
-    expect((await getRoomData(t.db, id))?.votes).toEqual({ alice: 8 });
+    expect(await storedVotes(id)).toEqual({ alice: 8 });
     expect(await t.db.select().from(votes)).toHaveLength(1);
 
     await removeVote(t.db, id, "alice");
-    expect((await getRoomData(t.db, id))?.votes).toEqual({});
+    expect(await storedVotes(id)).toEqual({});
   });
 
   it("無いルームには投票できない", async () => {
@@ -85,7 +96,7 @@ describe("投票", () => {
     await castVote(t.db, a, "alice", 3);
     await castVote(t.db, b, "alice", 5);
     await removeVote(t.db, a, "alice");
-    expect((await getRoomData(t.db, b))?.votes).toEqual({ alice: 5 });
+    expect(await storedVotes(b)).toEqual({ alice: 5 });
   });
 });
 
@@ -111,7 +122,7 @@ describe("Reveal と再投票", () => {
     await castVote(t.db, a, "alice", 3);
     await castVote(t.db, b, "alice", 5);
     await resetRoom(t.db, a);
-    expect((await getRoomData(t.db, b))?.votes).toEqual({ alice: 5 });
+    expect(await storedVotes(b)).toEqual({ alice: 5 });
   });
 });
 
@@ -127,7 +138,7 @@ describe("退出", () => {
 
     expect(await getRoomData(t.db, id)).toMatchObject({
       participants: ["bob"],
-      votes: { bob: 5 },
+      voted: ["bob"],
     });
     expect(
       await t.db.select().from(votes).where(eq(votes.participantName, "alice")),
